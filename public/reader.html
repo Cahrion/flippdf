@@ -12,7 +12,7 @@
 <meta property="og:image" content="{{cover}}">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="{{color}}">
-<link rel="icon" href="/s/icon.svg" type="image/svg+xml">
+<link rel="icon" href="/s/icon.svg?v={{v}}" type="image/svg+xml">
 <link rel="stylesheet" href="/s/base.css?v={{v}}">
 <link rel="stylesheet" href="/s/reader.css?v={{v}}">
 <script type="application/json" id="data">{{{data}}}</script>
@@ -26,7 +26,7 @@
 <body>
 <div id="ambient" aria-hidden="true"></div>
 <header>
-  <a id="home" href="/" title="{{t.reader.home}}"><img src="/s/icon.svg" alt="{{t.reader.home}}" width="32" height="32"></a>
+  <a id="home" href="/" title="{{t.reader.home}}"><img src="/s/icon.svg?v={{v}}" alt="{{t.reader.home}}" width="32" height="32"></a>
   <h1>{{title}}</h1>
   <button id="b-search" aria-expanded="false" title="{{t.reader.search}}"><svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/></svg><span>{{t.reader.search}}</span></button>
   <button id="b-share" title="{{t.book.share}}"><svg viewBox="0 0 24 24"><path d="M12 15V3.5m-4.5 4L12 3l4.5 4.5M5 12v8.5h14V12"/></svg><span>{{t.book.share}}</span></button>

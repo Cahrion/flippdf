@@ -8,7 +8,7 @@
 <meta property="og:title" content="Flippdf">
 <meta property="og:description" content="{{t.library.description}}">
 <meta name="theme-color" content="#ffcf33">
-<link rel="icon" href="/s/icon.svg" type="image/svg+xml">
+<link rel="icon" href="/s/icon.svg?v={{v}}" type="image/svg+xml">
 <link rel="stylesheet" href="/s/base.css?v={{v}}">
 <link rel="stylesheet" href="/s/library.css?v={{v}}">
 <script type="application/json" id="words">{{{words}}}</script>
@@ -22,7 +22,7 @@
 <body>
 <div class="hero" id="hero">
   <header>
-    <a class="brand" href="/"><img src="/s/icon.svg" alt="" width="34" height="34">Flippdf</a>
+    <a class="brand" href="/"><img src="/s/icon.svg?v={{v}}" alt="" width="34" height="34">Flippdf</a>
     <a href="#shelf-area" id="to-shelf" hidden>{{t.library.shelf}} <b id="shelf-count"></b></a>
     <select id="language" aria-label="{{t.language.label}}">{{{languages}}}</select>
   </header>
