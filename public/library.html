@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="{{lang}}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Flippdf</title>
+<meta name="description" content="{{t.library.description}}">
+<link rel="icon" href="/s/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/s/library.css?v={{v}}">
+<script type="application/json" id="words">{{{words}}}</script>
+<script src="/s/i18n.js?v={{v}}" defer></script>
+<script src="/s/library.js?v={{v}}" defer></script>
+</head>
+<body>
+<header class="top">
+  <div class="wrap bar">
+    <a class="brand" href="/"><img src="/s/icon.svg" alt="" width="30" height="30">Flippdf</a>
+    <select id="language" aria-label="{{t.language.label}}">{{{languages}}}</select>
+    <button id="logout" class="plain" hidden>{{t.login.out}}</button>
+  </div>
+  <div class="wrap" id="login-area" hidden>
+    <h1 id="login-heading">{{t.login.heading}}</h1>
+    <form id="login">
+      <p id="login-note"></p>
+      <input type="text" name="username" value="flippdf" autocomplete="username" hidden>
+      <label>{{t.login.password}}<input type="password" id="password" required minlength="8" maxlength="200" autocomplete="current-password"></label>
+      <button class="primary">{{t.login.submit}}</button>
+      <p class="alert" id="login-error" role="alert"></p>
+    </form>
+  </div>
+  <div class="wrap" id="upload-area" hidden>
+    <h1>{{t.library.heading}}</h1>
+    <label id="drop">
+      <input type="file" id="file" accept="application/pdf,.pdf" multiple>
+      <span class="primary">{{t.library.choose}}</span>
+      <span>{{t.library.drop}}</span>
+    </label>
+    <p class="alert" id="upload-error" role="alert"></p>
+    <dl id="stats"></dl>
+  </div>
+</header>
+<main class="wrap" id="shelf-area" hidden>
+  <ul id="shelf"></ul>
+  <p id="empty" hidden>{{t.library.empty}}</p>
+</main>
+
+<dialog id="settings">
+  <form method="dialog" id="settings-form">
+    <h2>{{t.settings.heading}}</h2>
+    <label>{{t.settings.title}}<input id="s-title" required maxlength="150"></label>
+    <label>{{t.settings.description}}<textarea id="s-description" rows="2" maxlength="500"></textarea><small>{{t.settings.description_hint}}</small></label>
+    <fieldset><legend>{{t.settings.background}}</legend><div id="s-color"></div></fieldset>
+    <label class="check"><input type="checkbox" id="s-published"> {{t.settings.published}} <small>{{t.settings.published_hint}}</small></label>
+    <label class="check"><input type="checkbox" id="s-downloadable"> {{t.settings.downloadable}}</label>
+    <p class="alert" id="settings-error" role="alert"></p>
+    <div class="buttons"><button type="button" class="danger" id="s-delete">{{t.settings.delete}}</button><button type="button" class="secondary" id="s-cancel">{{t.settings.cancel}}</button><button class="primary">{{t.settings.save}}</button></div>
+  </form>
+</dialog>
+<dialog id="share">
+  <h2>{{t.share.heading}}</h2>
+  <label>{{t.share.link}}<span class="copy"><input id="share-link" readonly><button type="button" class="primary" data-copy="share-link">{{t.share.copy}}</button></span></label>
+  <label>{{t.share.embed}}<span class="copy"><textarea id="share-embed" rows="3" readonly></textarea><button type="button" class="primary" data-copy="share-embed">{{t.share.copy}}</button></span></label>
+  <form method="dialog" class="buttons"><button class="secondary">{{t.share.close}}</button></form>
+</dialog>
+</body>
+</html>

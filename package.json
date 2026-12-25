@@ -1,0 +1,19 @@
+{
+  "name": "flippdf",
+  "version": "1.0.0",
+  "description": "Self-hosted PDF to flipbook converter",
+  "license": "MIT",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node --disable-warning=ExperimentalWarning server.js",
+    "setup-link": "node --disable-warning=ExperimentalWarning bin/setup-link.js",
+    "test": "node --test"
+  },
+  "engines": {
+    "node": ">=22.13"
+  },
+  "dependencies": {
+    "pdfjs-dist": "^6.5.438"
+  }
+}

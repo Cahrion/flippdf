@@ -1,0 +1,23 @@
+[Unit]
+Description=Flippdf (PDF to flipbook)
+After=network.target
+
+[Service]
+User=flippdf
+Group=flippdf
+WorkingDirectory=/opt/flippdf
+Environment=FLIPPDF_DATA=/var/lib/flippdf
+Environment=FLIPPDF_URL=https://flip.example.com
+Environment=PORT=5620
+ExecStart=/usr/bin/node --disable-warning=ExperimentalWarning server.js
+Restart=always
+MemoryMax=700M
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+StateDirectory=flippdf
+StateDirectoryMode=0750
+
+[Install]
+WantedBy=multi-user.target
