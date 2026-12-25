@@ -13,7 +13,7 @@
 <link rel="stylesheet" href="/s/library.css?v={{v}}">
 <script type="application/json" id="words">{{{words}}}</script>
 <script src="/s/i18n.js?v={{v}}" defer></script>
-<script src="/s/page-flip.js?v={{v}}" defer></script>
+<script src="/s/flipbook.js?v={{v}}" defer></script>
 <script src="/s/qrcode.js?v={{v}}" defer></script>
 <script src="/s/share.js?v={{v}}" defer></script>
 <script src="/s/images-to-pdf.js?v={{v}}" defer></script>
@@ -43,7 +43,7 @@
       <h1>{{t.ready.heading}}</h1>
       <p class="lead" id="ready-title"></p>
       <div class="copy wide"><input id="ready-link" readonly aria-label="{{t.share.link}}"><button type="button" class="primary" data-copy="ready-link">{{t.share.copy}}</button></div>
-      <p class="row"><a id="ready-open" class="secondary" target="_blank">{{t.ready.open}}</a><button id="ready-share" class="secondary">{{t.ready.share}}</button><label for="file" class="secondary">{{t.ready.another}}</label></p>
+      <p class="row"><a id="ready-open" class="secondary">{{t.ready.open}}</a><button id="ready-share" class="secondary">{{t.ready.share}}</button><label for="file" class="secondary">{{t.ready.another}}</label></p>
     </section>
     <section id="p-failed" hidden>
       <h1>{{t.failed.heading}}</h1>

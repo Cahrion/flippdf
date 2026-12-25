@@ -35,7 +35,7 @@ function loadImage(i, size) {
   img.alt = ''; img.draggable = false;
   img.onload = () => {
     if (page.dataset.wanted === undefined || RANK[page.dataset.size] >= RANK[size]) return;
-    page.querySelector(':scope>img')?.remove(); page.prepend(img); page.dataset.size = size;
+    page.querySelector(':scope>img')?.remove(); page.prepend(img); page.dataset.size = size; page.dispatchEvent(new Event('drawn'));
   };
   img.onerror = () => { if (page.dataset.wanted === size) delete page.dataset.wanted; };
   img.src = imageUrl(size, i);
@@ -43,22 +43,18 @@ function loadImage(i, size) {
 function loadAround() {
   for (let i = 0; i < COUNT; i++) {
     const distance = Math.abs(i - current), { dataset } = pages[i];
-    if (distance <= 6) { if (!dataset.size && !dataset.wanted && distance > 1) loadImage(i, 't'); if (!dataset.size || dataset.size === 't') loadImage(i, 'm'); }
+    if (distance <= 6) { if (!dataset.size && !dataset.wanted) loadImage(i, 't'); if (!dataset.size || dataset.size === 't') loadImage(i, 'm'); }
     else if (distance > 14 && dataset.wanted) { pages[i].querySelector(':scope>img')?.remove(); delete dataset.size; delete dataset.wanted; }
   }
   loadSharp();
 }
 const loadSharp = () => { if (zoom > 1.2 && BOOK.large) for (const i of visible()) loadImage(i, 'l'); };
-/* The cover stands alone, then come pairs */
-const firstOf = (i) => (single || i === 0 || i % 2 ? i : i - 1);
-const visible = () => { const a = firstOf(current); return single || a === 0 || a + 1 >= COUNT ? [a] : [a, a + 1]; };
+const visible = () => flip.sides(flip.first(current)).filter((i) => i !== null);
 
 /* Layout */
 const pageFromHash = () => { const m = /[#&]p=(\d+)/.exec(location.hash); return m ? clamp(+m[1], 1, COUNT) - 1 : 0; };
 current = pageFromHash();
 let layout = store.get('flip-layout'), flip;
-const OPTIONS = { minWidth: 1, minHeight: 1, size: 'fixed', autoSize: false, usePortrait: true, showCover: true, maxShadowOpacity: .45,
-  flippingTime: reducedMotion ? 1 : 750, disableFlipByClick: true, mobileScrollSupport: false };
 function measure() {
   const W = $('stage').clientWidth, H = $('stage').clientHeight, narrow = W < 700;
   if (!W || !H) return;
@@ -67,28 +63,15 @@ function measure() {
   $('b-layout').disabled = mustBeSingle;
   pageWidth = Math.floor(Math.min((W - (narrow ? 16 : 130)) / (single ? 1 : 2), (H - (narrow ? 20 : 34)) * RATIO));
   const height = Math.floor(pageWidth / RATIO);
-  bookEl.classList.toggle('single', single);
-  if (!flip) {
-    flip = new St.PageFlip(bookEl, { ...OPTIONS, width: pageWidth, height });
-    sizeBook(height);
-    flip.loadFromHTML(pages);
-    flip.on('flip', (e) => { current = e.data; update(); });
-    flip.on('changeState', (e) => {
-      if (e.data === 'flipping') { playSound(); if (firstOf(current) === 0) center(1); }
-      else if (e.data === 'read') center(current);
-    });
-  } else {
-    sizeBook(height);
-    Object.assign(flip.getSettings(), { width: pageWidth, height });
-    flip.update();
-  }
-  flip.turnToPage(current);
+  const shape = { width: pageWidth, height, single, index: current };
+  if (flip) flip.layout(shape);
+  else flip = new Flipbook(bookEl, pages, { ...shape, duration: reducedMotion ? 0 : 950,
+    onTurn: (i) => { current = i; playSound(); center(i); update(); }, onTap: tap });
   center(current); setZoom(1); update();
 }
-const sizeBook = (height) => { bookEl.style.cssText = `width:${single ? pageWidth : pageWidth * 2}px;height:${height}px;min-width:0;min-height:0;display:block`; };
 /* A closed book (front or back cover alone) sits in the middle of the stage */
 function center(i) {
-  const a = firstOf(i), x = single ? 0 : a === 0 ? -pageWidth / 2 : a + 1 >= COUNT ? pageWidth / 2 : 0;
+  const a = flip.first(i), x = single ? 0 : a === 0 ? -pageWidth / 2 : a + 1 >= COUNT ? pageWidth / 2 : 0;
   $('shift').style.transform = `translateX(${x}px)`;
 }
 function update() {
@@ -101,17 +84,14 @@ function update() {
   if (!$('side').hidden) $('side-pages').querySelector('[aria-current=true]')?.scrollIntoView({ block: 'nearest' });
   loadAround();
 }
-const idle = () => ['read', 'fold_corner'].includes(flip?.getState());
-function next() { if (!idle() || visible().at(-1) === COUNT - 1) return; center(firstOf(current) + (single || current === 0 ? 1 : 2)); flip.flipNext('bottom'); }
-function prev() { if (!idle() || firstOf(current) === 0) return; center(Math.max(0, firstOf(current) - (single ? 1 : 2))); flip.flipPrev('bottom'); }
-function goTo(i) {
-  if (!idle()) return;
-  i = clamp(i, 0, COUNT - 1);
-  const to = firstOf(i), from = firstOf(current), step = single ? 1 : 2;
-  if (to === from) return;
-  if (to > from && to - from <= step) return next();
-  if (to < from && from - to <= step) return prev();
-  loadImage(i, 't'); flip.turnToPage(i); current = i; playSound(); center(i); update();
+function next() { if (flip.can(1)) flip.next(); }
+function prev() { if (flip.can(-1)) flip.prev(); }
+// Far pages may not be loaded yet; give their small images a moment, so the turning leaf is not blank
+async function goTo(i) {
+  const missing = flip.sides(flip.first(i)).filter((n) => n !== null && !pages[n].dataset.size);
+  const drawn = missing.map((n) => new Promise((done) => { pages[n].addEventListener('drawn', done, { once: true }); loadImage(n, 't'); }));
+  if (drawn.length) await Promise.race([Promise.all(drawn), new Promise((done) => setTimeout(done, 700))]);
+  flip.go(i);
 }
 
 /* Zoom keeps the point under the cursor in place */
@@ -148,8 +128,8 @@ $('stage').addEventListener('pointerdown', (e) => {
   if (e.target.closest('.arrow') || e.button) return;
   document.activeElement?.blur(); // so keys turn pages again after a search
   pointers.set(e.pointerId, local(e));
-  press = { x: e.clientX, y: e.clientY, time: Date.now(), moved: false, corner: flip?.getState() !== 'read' };
-  if (pointers.size === 2) { const [p, q] = [...pointers.values()]; pinch = { distance: Math.hypot(p[0] - q[0], p[1] - q[1]) || 1, zoom }; }
+  press = { x: e.clientX, y: e.clientY, time: Date.now(), moved: false };
+  if (pointers.size === 2) { flip.letGo(); const [p, q] = [...pointers.values()]; pinch = { distance: Math.hypot(p[0] - q[0], p[1] - q[1]) || 1, zoom }; }
   if (zoom > 1) $('grab').classList.add('held');
 }, true);
 addEventListener('pointermove', (e) => {
@@ -169,20 +149,20 @@ function release(e) {
   const pinched = !!pinch;
   if (!pointers.size) pinch = null;
   if (e.type === 'pointercancel' || pinched || press.moved || Date.now() - press.time > 400) return;
-  if (zoom > 1) { const a = linkUnder(e); if (a) return a.click(); }
-  else if (!e.target.closest?.('.page') || e.target.closest('.page a')) return;
-  if (e.pointerType === 'mouse') {
-    // A click on a page corner flips it; anywhere else it zooms
-    if (zoom === 1 && press.corner) return;
-    return setZoom(zoom > 1 ? 1 : 2.2, ...local(e));
-  }
-  if (Date.now() - lastTap < 320) { lastTap = 0; setZoom(zoom > 1 ? 1 : 2.5, ...local(e)); } else lastTap = Date.now();
+  if (zoom === 1) return; // the book reports its own taps
+  const a = linkUnder(e);
+  if (a) return a.click();
+  if (e.pointerType === 'mouse' || doubleTap()) setZoom(1);
+}
+const doubleTap = () => { const twice = Date.now() - lastTap < 320; lastTap = twice ? 0 : Date.now(); return twice; };
+/* The outer edges turn the page, the middle zooms: one click with a mouse, two taps with a finger */
+function tap(e, { edge, way }) {
+  if (pinch || zoom > 1) return;
+  if (edge && flip.can(way)) return way > 0 ? next() : prev();
+  if (e.pointerType === 'mouse') setZoom(2.2, ...local(e));
+  else if (doubleTap()) setZoom(2.5, ...local(e));
 }
 addEventListener('pointerup', release); addEventListener('pointercancel', release);
-// Hide two-finger gestures from the flip library
-for (const type of ['touchstart', 'touchmove']) $('stage').addEventListener(type, (e) => {
-  if (e.touches.length > 1) { e.stopPropagation(); if (e.cancelable) e.preventDefault(); }
-}, { capture: true, passive: false });
 
 /* Sound: a short paper rustle made on the fly */
 let soundOn = store.get('flip-sound') !== '0', audio = null;
@@ -315,13 +295,35 @@ addEventListener('keydown', (e) => {
   e.preventDefault(); action();
 });
 
+/* In full screen and while playing, the controls step back until the pointer moves */
+let resting = 0;
+function wake() {
+  document.body.classList.remove('quiet'); clearTimeout(resting);
+  resting = setTimeout(() => { if ((playing || document.fullscreenElement) && $('side').hidden && !$('share').open) document.body.classList.add('quiet'); }, 2600);
+}
+for (const type of ['pointermove', 'pointerdown', 'keydown', 'focusin', 'fullscreenchange']) addEventListener(type, wake, true);
+
 openTab(null);
-let measured = '', waiting = 0;
+let measured = $('stage').clientWidth + 'x' + $('stage').clientHeight, waiting = 0, touched = false;
+measure();
 new ResizeObserver(() => {
   const size = $('stage').clientWidth + 'x' + $('stage').clientHeight;
   if (size === measured) return;
   measured = size; clearTimeout(waiting); waiting = setTimeout(measure, flip ? 120 : 0);
 }).observe($('stage'));
+
+/* A cover that flew in from the shelf lands here, then the book opens by itself */
+for (const type of ['pointerdown', 'keydown']) addEventListener(type, () => { touched = true; }, { once: true, capture: true });
+let flight = null;
+try { flight = JSON.parse(sessionStorage.getItem('flip-flight')); sessionStorage.removeItem('flip-flight'); } catch {}
+if (!current && !reducedMotion && COUNT > 1 && flip) {
+  const landed = flight?.id === BOOK.id;
+  if (landed) {
+    const r = pages[0].getBoundingClientRect(), dx = flight.x - r.left - r.width / 2, dy = flight.y - r.top - r.height / 2;
+    $('shift').animate([{ translate: `${dx}px ${dy}px`, scale: flight.h / r.height }, { translate: '0 0', scale: 1 }], { duration: 320, easing: 'ease-out' });
+  }
+  setTimeout(() => { if (!touched && !current && !document.hidden) single ? flip.hint() : next(); }, landed ? 420 : 900);
+}
 
 // Count one view per visitor, book and day
 const viewKey = 'flip-view-' + BOOK.id, today = new Date().toDateString();

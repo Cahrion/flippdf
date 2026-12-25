@@ -12,6 +12,8 @@ Turn PDF files into books with pages that flip. Upload a PDF, get a link, share 
 - Links that open at a given page, QR codes, embed code, preview image when shared
 - Books from photos: JPG, PNG and WebP images become pages, converted in the browser
 - Automatic page turning
+- Pages that bend like paper while you drag them, drawn with plain CSS 3D (`public/flipbook.js`, usable on its own)
+- Books fly from the shelf into the reader and open by themselves
 - Upload many files at once; interrupted uploads continue where they stopped
 - Optional automatic deletion after a number of days
 - English and Turkish interface, easy to extend
@@ -78,7 +80,7 @@ PDFs are converted on the server, one at a time and at low priority. Poppler ren
 
 ## Credits
 
-Page flip by [StPageFlip](https://github.com/Nodlik/StPageFlip) and QR codes by [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator) (MIT). Typefaces: [Gabarito](https://github.com/naipefoundry/gabarito) and [Schibsted Grotesk](https://github.com/schibsted/schibsted-grotesk) (OFL).
+QR codes by [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator) (MIT). Typefaces: [Gabarito](https://github.com/naipefoundry/gabarito) and [Schibsted Grotesk](https://github.com/schibsted/schibsted-grotesk) (OFL).
 
 ## License
 

@@ -41,42 +41,69 @@ const guidePages = () => GUIDE.map(([kind, back, ink, art, key]) => {
   return el('div', { className: 'leaf' }, face);
 });
 const bookPages = (b) => Array.from({ length: Math.min(b.pages, 12) }, (_, i) => el('div', { className: 'leaf' }, el('img', { src: `/b/${b.id}/m/${i + 1}.jpg`, alt: '', draggable: false })));
-let hero = null; // { name, make, ratio, flip, shift, width, single, count }
+// The room takes a new colour with every spread of the guide
+const ROOMS = { 0: '#ffcf33', 1: '#a9c0ff', 3: '#ff9d8e', 5: '#8fe0b8' };
+let hero = null; // { name, make, ratio, flip, shift, width, index }
 function showBook(name, make, ratio) {
   if (hero?.name === name) return;
   hero?.flip?.destroy();
   $('stage').replaceChildren();
-  hero = { name, make, ratio };
+  hero = { name, make, ratio, index: 0 };
   layBook();
+  if (name !== 'guide') openSoon();
 }
 function layBook() {
   const W = $('stage').clientWidth, H = $('stage').clientHeight - (innerWidth > 900 ? 90 : 36);
   if (!hero || W < 100 || H < 100) return;
-  hero.index ??= 0;
-  hero.flip?.destroy();
-  const leaves = hero.make();
-  hero.count = leaves.length;
-  hero.single = leaves.length === 1 || hero.ratio > 1.15;
-  hero.width = Math.floor(Math.min((W - 30) / (hero.single ? 1 : 2), H * hero.ratio, 560));
-  const height = Math.floor(hero.width / hero.ratio), book = el('div', { className: 'hero-book' });
-  hero.shift = el('div', { className: 'hero-shift' }, book);
-  $('stage').replaceChildren(hero.shift);
-  hero.flip = new St.PageFlip(book, { width: hero.width, height, size: 'fixed', minWidth: 1, minHeight: 1, autoSize: false, usePortrait: true, showCover: true, maxShadowOpacity: .4,
-    flippingTime: still ? 1 : 900, mobileScrollSupport: true, startPage: 0 });
-  book.style.cssText = `width:${hero.single ? hero.width : hero.width * 2}px;height:${height}px;min-width:0;min-height:0;display:block`;
-  hero.flip.loadFromHTML(leaves);
-  if (hero.index) hero.flip.turnToPage(hero.index);
-  hero.flip.on('flip', (e) => { hero.index = e.data; centerBook(); });
-  hero.flip.on('changeState', (e) => { if (e.data === 'flipping' && hero.index === 0) centerBook(1); });
+  const single = hero.ratio > 1.15, width = hero.width = Math.floor(Math.min((W - 30) / (single ? 1 : 2), H * hero.ratio, 620));
+  const shape = { width, height: Math.floor(width / hero.ratio), single, index: hero.index };
+  if (hero.flip) hero.flip.layout(shape);
+  else {
+    const book = el('div', { className: 'hero-book' });
+    hero.shift = el('div', { className: 'hero-shift' }, book);
+    $('stage').replaceChildren(hero.shift);
+    hero.flip = new Flipbook(book, hero.make(), { ...shape, duration: still ? 0 : 1150, onTurn: (i) => { hero.index = i; centerBook(); },
+      onTap: (e, { way }) => { if (hero.flip.can(way)) hero.flip[way > 0 ? 'next' : 'prev'](); } });
+  }
   hero.shift.style.transition = 'none'; centerBook(); hero.shift.offsetWidth; hero.shift.style.transition = '';
 }
-function centerBook(i = hero.index) {
-  const x = hero.single ? 0 : i === 0 ? -hero.width / 2 : i + 1 >= hero.count ? hero.width / 2 : 0;
+function centerBook() {
+  const i = hero.index, { single, count } = hero.flip, x = single ? 0 : i === 0 ? -hero.width / 2 : i + 1 >= count ? hero.width / 2 : 0;
   hero.shift.style.transform = `translateX(${x}px)`;
+  $('hero').style.backgroundColor = hero.name === 'guide' ? ROOMS[i] : '';
 }
 function turnBook() { // while a PDF is converting, the guide leafs through itself
-  if (still || !hero || hero.flip.getState() !== 'read') return;
-  if (hero.index >= hero.count - (hero.single ? 1 : 2) && hero.index) hero.flip.turnToPage(0); else hero.flip.flipNext();
+  if (still || !hero?.flip || hero.flip.busy) return;
+  if (hero.flip.can(1)) hero.flip.next(); else hero.flip.go(0);
+}
+// One invitation: the cover opens by itself, then the book is the visitor's to turn
+function openSoon() {
+  const { name } = hero;
+  if (!still) setTimeout(() => { if (hero.name === name && hero.index === 0 && hero.flip && !hero.flip.busy && hero.flip.can(1)) hero.flip.next(); }, 1100);
+}
+if (!still && matchMedia('(hover:hover)').matches) $('hero').addEventListener('pointermove', (e) => {
+  $('stage').style.setProperty('--tilt-x', (.5 - e.clientY / innerHeight) * 9 + 'deg'); $('stage').style.setProperty('--tilt-y', (e.clientX / innerWidth - .5) * 9 + 'deg');
+});
+
+/* The chosen cover flies to the middle; the reader picks it up at the same spot and opens it */
+function fly(e, b, cover) {
+  if (e.ctrlKey || e.metaKey || e.shiftKey || e.button) return;
+  if (sending.size) { e.currentTarget.target = '_blank'; return; } // leaving would stop the upload
+  e.currentTarget.removeAttribute('target');
+  if (still || !cover.complete) return;
+  e.preventDefault();
+  const r = cover.getBoundingClientRect(), W = document.documentElement.clientWidth, H = innerHeight, ratio = r.width / r.height;
+  const h = Math.min(H - 170, (W - 40) / ratio), scale = h / r.height, x = W / 2, y = H / 2;
+  const copy = el('img', { src: cover.src, alt: '' }), room = el('div', { id: 'flight' }, copy);
+  room.style.setProperty('--room', b.color);
+  copy.style.cssText = `left:${r.left}px;top:${r.top}px;width:${r.width}px;height:${r.height}px`;
+  document.body.append(room); cover.style.visibility = 'hidden';
+  room.animate([{ backgroundColor: 'transparent' }, { backgroundColor: b.color }], { duration: 380, fill: 'forwards' });
+  copy.animate([{ transform: 'none' }, { transform: `translate(${x - r.left - r.width / 2}px,${y - r.top - r.height / 2}px) scale(${scale})` }], { duration: 480, easing: 'cubic-bezier(.3,.75,.2,1)', fill: 'forwards' });
+  try { sessionStorage.setItem('flip-flight', JSON.stringify({ id: b.id, x, y, h })); } catch {}
+  setTimeout(() => { location.href = '/b/' + b.id; }, 440);
+  const land = () => { room.remove(); cover.style.visibility = ''; };
+  addEventListener('pageshow', land, { once: true }); setTimeout(land, 8000);
 }
 
 /* The panel beside the book follows the latest upload */
@@ -95,7 +122,7 @@ function drawPanel() {
     return;
   }
   panel('ready');
-  $('ready-title').textContent = b.title; $('ready-link').value = linkTo(b); $('ready-open').href = '/b/' + b.id; $('ready-share').onclick = () => share(b);
+  $('ready-title').textContent = b.title; $('ready-link').value = linkTo(b); $('ready-open').href = '/b/' + b.id; $('ready-open').onclick = (e) => { hero.flip.jump(0); fly(e, b, hero.flip.leaves[0].querySelector('img')); }; $('ready-share').onclick = () => share(b);
   showBook(b.id, () => bookPages(b), b.width / b.height);
 }
 
@@ -124,7 +151,7 @@ const stamp = (b) => JSON.stringify([b, sending.get(b.id), expiry(b)]);
 function card(b) {
   const ready = b.status === 'ready';
   const cover = el(ready ? 'a' : 'div', { className: 'cover-link' }, ready ? el('span', { className: 'volume' }, el('img', { src: `/b/${b.id}/t/1.jpg`, alt: '', loading: 'lazy' })) : jobCard(b));
-  if (ready) Object.assign(cover, { href: '/b/' + b.id, target: '_blank', ariaLabel: t('book.open', b) });
+  if (ready) Object.assign(cover, { href: '/b/' + b.id, onclick: (e) => fly(e, b, cover.querySelector('img')), ariaLabel: t('book.open', b) });
   const meta = el('p', { className: 'meta' }, ready ? `${t('book.pages', { n: b.pages })}, ${t('book.views', { n: b.views })}` : formatSize(b.size));
   if (ready && !b.published) meta.append(el('span', {}, el('strong', {}, t('book.unpublished'))));
   if (ready && b.expires) meta.append(el('span', {}, expiry(b)));
@@ -225,5 +252,4 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) refr
 let resizing = 0;
 new ResizeObserver(() => { clearTimeout(resizing); resizing = setTimeout(layBook, hero?.flip ? 150 : 0); }).observe($('stage'));
 drawPanel(); refresh();
-// One invitation: the cover opens by itself, then the book is the visitor's to turn
-if (!still) setTimeout(() => { if (hero?.name === 'guide' && hero.index === 0 && hero.flip?.getState() === 'read') hero.flip.flipNext(); }, 1400);
+openSoon();

@@ -42,5 +42,17 @@ dialog small{font-weight:400;color:var(--muted);font-size:14px}
 #share-targets>*{background:#f1ebf2;color:inherit;text-decoration:none;font-weight:600;font-size:15px;border-radius:99px;padding:7px 14px}#share-targets>*:hover{background:var(--sun)}
 dialog details{margin-top:20px;border-top:2px solid var(--line);padding-top:14px}summary{cursor:pointer}
 details .copy{border-radius:18px;align-items:flex-end;margin-top:12px}
+/* The book: see flipbook.js */
+.flipbook{position:relative;user-select:none;-webkit-user-select:none;cursor:grab;touch-action:pan-y}.flipbook.held{cursor:grabbing}
+.flipbook>*{position:absolute;top:0}
+.fb-base{height:100%;border-radius:3px;box-shadow:0 2px 5px #0003,0 30px 50px -12px #0000006b,0 60px 90px -30px #0000004d}
+.fb-cast{height:100%;opacity:0;pointer-events:none;background:linear-gradient(90deg,#0000008c,#0000002e 45%,#0000000a)}
+.flipbook:not(.single) .fb-cast:nth-last-child(3){background:linear-gradient(270deg,#0000008c,#0000002e 45%,#0000000a)}
+.fb-turn,.fb-strip{transform-style:preserve-3d}.fb-turn{height:100%;width:0;pointer-events:none}
+.fb-strip{position:absolute;top:0;left:0;transform-origin:0 0;will-change:transform}
+.fb-face{position:absolute;inset:0;overflow:hidden;background:#fff;backface-visibility:hidden;-webkit-backface-visibility:hidden}
+.fb-face>*{position:absolute;top:0}.fb-face>i{inset:0}
+.fb-back{transform:rotateY(180deg)}
+
 @media(max-width:560px){dialog{padding:20px}.share-top{grid-template-columns:minmax(0,1fr)}#share-qr{width:150px;justify-self:center}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
