@@ -7,7 +7,7 @@
   "type": "module",
   "scripts": {
     "start": "node --disable-warning=ExperimentalWarning server.js",
-    "setup-link": "node --disable-warning=ExperimentalWarning bin/setup-link.js",
+    "delete-book": "node --disable-warning=ExperimentalWarning bin/delete-book.js",
     "test": "node --test"
   },
   "engines": {

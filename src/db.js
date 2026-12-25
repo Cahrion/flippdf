@@ -10,10 +10,9 @@ export const db = new DatabaseSync(path.join(DATA, 'flippdf.sqlite'));
 db.exec(`
 PRAGMA journal_mode=WAL;
 PRAGMA busy_timeout=5000;
-CREATE TABLE IF NOT EXISTS setting(name TEXT PRIMARY KEY, value TEXT NOT NULL);
-CREATE TABLE IF NOT EXISTS session(hash TEXT PRIMARY KEY, expires INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS book(
   id TEXT PRIMARY KEY,
+  owner TEXT NOT NULL,               -- hash of the uploader's browser cookie
   title TEXT NOT NULL,
   description TEXT NOT NULL DEFAULT '',
   color TEXT NOT NULL DEFAULT '#26282c',
@@ -32,9 +31,6 @@ CREATE TABLE IF NOT EXISTS book(
   created INTEGER NOT NULL
 );`);
 
-export const getSetting = (name) => db.prepare('SELECT value FROM setting WHERE name=?').get(name)?.value;
-export const setSetting = (name, v) => db.prepare('INSERT INTO setting VALUES(?,?) ON CONFLICT(name) DO UPDATE SET value=excluded.value').run(name, v);
-export const deleteSetting = (name) => db.prepare('DELETE FROM setting WHERE name=?').run(name);
 export const getBook = (id) => db.prepare('SELECT * FROM book WHERE id=?').get(id);
 export function updateBook(id, fields) {
   const keys = Object.keys(fields);

@@ -13,7 +13,7 @@ Turn PDF files into books with pages that flip. Upload a PDF, get a link, share 
 - Upload many files at once; interrupted uploads continue where they stopped
 - English and Turkish interface, easy to extend
 
-The library is protected by a password. Anyone with a book's link can read it while the book is published.
+There are no accounts. Anyone who can open the site can upload, and each browser sees and manages only the books it uploaded. Anyone with a book's link can read it while the book is published. To keep an instance private, put it behind your proxy's authentication.
 
 ## Requirements
 
@@ -28,13 +28,13 @@ npm ci --omit=optional
 npm start
 ```
 
-In a second terminal, create a one-time link for choosing your password, then open it:
+Then open http://localhost:5620.
+
+To remove any book, for example after a complaint:
 
 ```sh
-npm run setup-link
+npm run delete-book -- <id or link>
 ```
-
-Run the same command if you forget the password.
 
 ## Settings
 
@@ -42,16 +42,18 @@ Run the same command if you forget the password.
 | --- | --- | --- |
 | `PORT` | `5620` | Port to listen on |
 | `HOST` | `127.0.0.1` | Address to listen on |
-| `FLIPPDF_URL` | `http://localhost:5620` | Public address, used in setup links and previews |
+| `FLIPPDF_URL` | `http://localhost:5620` | Public address, used in link previews |
 | `FLIPPDF_DATA` | `./data` | Where books and the database are stored |
 | `FLIPPDF_LANG` | `en` | Language when the visitor's own is not available |
 | `FLIPPDF_MAX_MB` | `300` | Largest PDF accepted |
+| `FLIPPDF_DAILY_BOOKS` | `20` | Uploads per address per day |
+| `FLIPPDF_DAILY_MB` | `1000` | Uploaded megabytes per address per day |
 
 A book takes roughly 1 to 3 MB of disk per page, mostly for zoom images. Uploads are refused when less than 4 GB would stay free.
 
 ## Put it on a server
 
-`deploy/` has a systemd unit, an nginx site and a copy script to start from. Outside `localhost` the app needs HTTPS, because the session cookie is only sent over secure connections.
+`deploy/` has a systemd unit, an nginx site and a copy script to start from. Outside `localhost` the app needs HTTPS, because the cookie that marks a book's owner is only sent over secure connections.
 
 ## Add a language
 

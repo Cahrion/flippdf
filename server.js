@@ -3,10 +3,10 @@ import { createReadStream, createWriteStream, readFileSync, readdirSync } from '
 import { mkdir, open, readFile, rm, stat, statfs } from 'node:fs/promises';
 import { pipeline } from 'node:stream/promises';
 import { Transform } from 'node:stream';
-import { createHash, randomBytes, scryptSync, timingSafeEqual } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { DATA, db, getSetting, setSetting, deleteSetting, getBook, updateBook, bookDir } from './src/db.js';
+import { DATA, db, getBook, updateBook, bookDir } from './src/db.js';
 import { runQueue, MAX_PAGES } from './src/convert.js';
 import { languages, pickLanguage, translate } from './src/i18n.js';
 
@@ -15,6 +15,7 @@ const HOST = process.env.HOST || '127.0.0.1';
 const URL_BASE = process.env.FLIPPDF_URL || `http://localhost:${PORT}`;
 const PUBLIC = path.join(path.dirname(fileURLToPath(import.meta.url)), 'public');
 const MAX_FILE = +(process.env.FLIPPDF_MAX_MB || 300) * 2 ** 20, MAX_CHUNK = 10 << 20, KEEP_FREE = 4 * 2 ** 30;
+const DAILY_BOOKS = +(process.env.FLIPPDF_DAILY_BOOKS || 20), DAILY_BYTES = +(process.env.FLIPPDF_DAILY_MB || 1000) * 2 ** 20;
 const TYPES = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
   '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.txt': 'text/plain; charset=utf-8' };
 
@@ -63,34 +64,21 @@ async function readJson(req) {
   throw new HttpError(400, 'error.bad_request');
 }
 
-/* Sessions */
-const token = (req) => /(?:^|;\s*)flip_session=([\w-]+)/.exec(req.headers.cookie || '')?.[1];
-function signedIn(req) {
-  const t = token(req);
-  return !!t && !!db.prepare('SELECT 1 FROM session WHERE hash=? AND expires>?').get(sha(t), Date.now());
-}
-function startSession(res) {
-  const t = randomBytes(32).toString('base64url'), life = 30 * 864e5;
-  db.prepare('DELETE FROM session WHERE expires<?').run(Date.now());
-  db.prepare('INSERT INTO session VALUES(?,?)').run(sha(t), Date.now() + life);
-  json(res, { ok: 1 }, 200, { 'Set-Cookie': `flip_session=${t}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${life / 1000}` });
-}
-const hashPassword = (p, salt = randomBytes(16).toString('hex')) => salt + ':' + scryptSync(p, salt, 32).toString('hex');
-function passwordMatches(p) {
-  const saved = getSetting('password');
-  return !!saved && timingSafeEqual(Buffer.from(saved), Buffer.from(hashPassword(p, saved.split(':')[0])));
-}
-const attempts = new Map();
-function countAttempt(req) {
-  const ip = req.headers['x-real-ip'] || req.socket.remoteAddress, now = Date.now();
-  if (attempts.size > 5000) attempts.clear();
-  const recent = (attempts.get(ip) || []).filter((t) => now - t < 15 * 60e3);
-  if (recent.length >= 10) throw new HttpError(429, 'error.too_many_attempts');
-  attempts.set(ip, [...recent, now]);
-  return () => attempts.delete(ip);
+/* There are no accounts. A random cookie marks the browser that uploaded a book, and only it can manage the book. */
+const token = (req) => /(?:^|;\s*)flip_owner=([\w-]{43})/.exec(req.headers.cookie || '')?.[1];
+const ownerOf = (req) => { const t = token(req); return t ? sha(t) : null; };
+const owns = (req, book) => book.owner === ownerOf(req);
+
+/* Daily allowance per address, kept in memory only */
+const uploads = new Map();
+setInterval(() => uploads.clear(), 864e5).unref();
+function countUpload(req, size) {
+  const ip = req.headers['x-real-ip'] || req.socket.remoteAddress, used = uploads.get(ip) || { books: 0, bytes: 0 };
+  if (used.books >= DAILY_BOOKS || used.bytes + size > DAILY_BYTES) throw new HttpError(429, 'error.daily_limit');
+  uploads.set(ip, { books: used.books + 1, bytes: used.bytes + size });
 }
 
-const publicBook = ({ outline, large, ...b }) => ({ ...b, downloadable: !!b.downloadable, published: !!b.published });
+const publicBook = ({ outline, large, owner, ...b }) => ({ ...b, downloadable: !!b.downloadable, published: !!b.published });
 const writing = new Set(); // one chunk at a time per book
 
 async function api(req, res, route, query) {
@@ -100,43 +88,26 @@ async function api(req, res, route, query) {
     if (!req.headers['x-flippdf']) throw new HttpError(403, 'error.refused');
     if (req.headers.origin && URL.parse(req.headers.origin)?.host !== req.headers.host) throw new HttpError(403, 'error.refused');
   }
-  if (route === '/api/me' && method === 'GET') return json(res, { signedIn: signedIn(req), hasPassword: !!getSetting('password') });
-  if (route === '/api/setup' && method === 'POST') {
-    const passed = countAttempt(req), body = await readJson(req), setup = JSON.parse(getSetting('setup') || 'null');
-    if (!setup || setup.expires < Date.now() || sha(String(body.code)) !== setup.hash) throw new HttpError(403, 'error.setup_link');
-    if (typeof body.password !== 'string' || body.password.length < 8 || body.password.length > 200) throw new HttpError(400, 'error.short_password');
-    setSetting('password', hashPassword(body.password)); deleteSetting('setup'); passed();
-    return startSession(res);
-  }
-  if (route === '/api/login' && method === 'POST') {
-    const passed = countAttempt(req), body = await readJson(req);
-    if (typeof body.password !== 'string' || body.password.length > 200 || !passwordMatches(body.password)) throw new HttpError(401, 'error.wrong_password');
-    passed();
-    return startSession(res);
-  }
-  if (!signedIn(req)) throw new HttpError(401, 'error.signed_out');
-  if (route === '/api/logout' && method === 'POST') {
-    db.prepare('DELETE FROM session WHERE hash=?').run(sha(token(req)));
-    return json(res, { ok: 1 }, 200, { 'Set-Cookie': 'flip_session=; Path=/; Max-Age=0' });
-  }
   if (route === '/api/books' && method === 'GET')
-    return json(res, db.prepare('SELECT * FROM book ORDER BY created DESC').all().map(publicBook));
+    return json(res, db.prepare('SELECT * FROM book WHERE owner=? ORDER BY created DESC').all(ownerOf(req) || '-').map(publicBook));
   if (route === '/api/books' && method === 'POST') {
     const body = await readJson(req);
     if (!Number.isSafeInteger(body.size) || body.size < 100) throw new HttpError(400, 'error.empty_file');
     if (body.size > MAX_FILE) throw new HttpError(413, 'error.file_too_large');
     const disk = await statfs(DATA);
     if (disk.bavail * disk.bsize - body.size * 3 < KEEP_FREE) throw new HttpError(507, 'error.disk_full');
+    countUpload(req, body.size);
+    const mark = token(req) || randomBytes(32).toString('base64url');
     const id = randomBytes(9).toString('base64url').replace(/[-_]/g, 'x').slice(0, 10);
     const title = String(body.name || '').replace(/\.pdf$/i, '').replace(/[_\s]+/g, ' ').trim().slice(0, 150) || 'PDF';
     await mkdir(bookDir(id), { recursive: true });
     await (await open(path.join(bookDir(id), 'source.pdf'), 'w')).close();
-    db.prepare("INSERT INTO book(id,title,status,size,created) VALUES(?,?,'uploading',?,?)").run(id, title, body.size, Date.now());
-    return json(res, publicBook(getBook(id)), 201);
+    db.prepare("INSERT INTO book(id,owner,title,status,size,created) VALUES(?,?,?,'uploading',?,?)").run(id, sha(mark), title, body.size, Date.now());
+    return json(res, publicBook(getBook(id)), 201, { 'Set-Cookie': `flip_owner=${mark}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=34560000` });
   }
   const m = /^\/api\/books\/(\w{10})(\/chunk)?$/.exec(route);
   const book = m && getBook(m[1]);
-  if (!book) throw new HttpError(404, 'error.book_missing');
+  if (!book || !owns(req, book)) throw new HttpError(404, 'error.book_missing');
   if (m[2] && method === 'PUT') {
     if (book.status !== 'uploading' || writing.has(book.id)) throw new HttpError(409, 'error.upload_busy');
     writing.add(book.id);
@@ -188,20 +159,20 @@ async function sendFile(req, res, file, headers) {
 async function bookRoute(req, res, route, query) {
   const m = /^\/b\/(\w{10})(?:\/(.*))?$/.exec(route);
   const book = m && getBook(m[1]);
-  if (!book || book.status !== 'ready' || (!book.published && !signedIn(req))) throw new HttpError(404, 'error.book_missing');
+  if (!book || book.status !== 'ready' || (!book.published && !owns(req, book))) throw new HttpError(404, 'error.book_missing');
   const rest = m[2] || '', image = /^([tml])\/(\d{1,4})\.jpg$/.exec(rest), dir = bookDir(book.id);
   // A CDN may keep an unpublished book's images for up to an hour
   const cache = book.published ? 'public, max-age=86400, s-maxage=3600' : 'private, no-store';
   if (image) return sendFile(req, res, path.join(dir, image[1], +image[2] + '.jpg'), { 'Content-Type': 'image/jpeg', 'Cache-Control': cache });
   if (rest === 'text.json') return sendFile(req, res, path.join(dir, 'text.json'), { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'private, max-age=3600' });
   if (rest === 'download') {
-    if (!book.downloadable && !signedIn(req)) throw new HttpError(404, 'error.not_found');
+    if (!book.downloadable && !owns(req, book)) throw new HttpError(404, 'error.not_found');
     const name = encodeURIComponent(book.title).replace(/['()*]/g, (c) => '%' + c.charCodeAt(0).toString(16));
     return sendFile(req, res, path.join(dir, 'source.pdf'), { 'Content-Type': 'application/pdf', 'Cache-Control': 'private, no-store',
       'Content-Disposition': `attachment; filename="book.pdf"; filename*=UTF-8''${name}.pdf` });
   }
   if (rest === 'view' && req.method === 'POST') {
-    if (!signedIn(req)) db.prepare('UPDATE book SET views=views+1 WHERE id=?').run(book.id);
+    if (!owns(req, book)) db.prepare('UPDATE book SET views=views+1 WHERE id=?').run(book.id);
     return send(res, 204);
   }
   if (rest) throw new HttpError(404, 'error.not_found');

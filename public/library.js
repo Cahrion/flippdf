@@ -12,7 +12,6 @@ async function call(url, method = 'GET', body) {
     r = await fetch(url, { method, headers: { 'X-Flippdf': '1', ...(body && !raw && { 'Content-Type': 'application/json' }) }, body: raw ? body : body && JSON.stringify(body) });
   } catch { throw Object.assign(new Error(t('error.offline')), { retry: true }); }
   const data = await r.json().catch(() => ({}));
-  if (r.status === 401 && url !== '/api/login') start();
   if (!r.ok) throw Object.assign(new Error(t(data.error || 'error.server', LIMITS)), { status: r.status, offset: data.offset, retry: r.status >= 502 });
   return data;
 }
@@ -23,37 +22,10 @@ const formatSize = (b) => {
 const el = (tag, props = {}, ...children) => { const e = Object.assign(document.createElement(tag), props); e.append(...children); return e; };
 const linkTo = (b) => `${location.origin}/b/${b.id}`;
 
-/* Sign-in and first setup */
-const setupCode = () => /^#setup=([\w-]+)$/.exec(location.hash)?.[1];
-async function start() {
-  const me = await fetch('/api/me').then((r) => r.json());
-  const setup = setupCode(), inside = me.signedIn && !setup;
-  $('login-area').hidden = inside;
-  for (const id of ['upload-area', 'shelf-area', 'logout']) $(id).hidden = !inside;
-  if (inside) return refresh();
-  clearTimeout(timer);
-  $('login-heading').textContent = t(setup ? 'setup.heading' : 'login.heading');
-  $('login-note').textContent = setup ? t('setup.note') : me.hasPassword ? '' : t('login.not_set');
-  $('login').querySelector('button').textContent = t(setup ? 'setup.submit' : 'login.submit');
-  $('password').autocomplete = setup ? 'new-password' : 'current-password';
-}
-$('login').onsubmit = async (e) => {
-  e.preventDefault();
-  $('login-error').textContent = '';
-  const code = setupCode(), password = $('password').value;
-  try {
-    await (code ? call('/api/setup', 'POST', { code, password }) : call('/api/login', 'POST', { password }));
-    if (code) history.replaceState(null, '', '/');
-    $('password').value = '';
-    start();
-  } catch (err) { $('login-error').textContent = err.message; }
-};
-$('logout').onclick = async () => { await call('/api/logout', 'POST', {}); start(); };
-
 /* Shelf */
 async function refresh() {
   clearTimeout(timer);
-  try { books = await call('/api/books'); draw(); } catch (err) { if (err.status === 401) return; }
+  try { books = await call('/api/books'); draw(); } catch {} // retried below
   const busy = books.some((b) => ['queued', 'converting'].includes(b.status));
   timer = setTimeout(refresh, document.hidden ? 30000 : busy ? 1500 : 20000);
 }
@@ -85,7 +57,7 @@ function draw() {
   const old = new Map([...$('shelf').children].map((li) => [li.dataset.id, li]));
   const next = books.map((b) => { const li = old.get(b.id); return li?.dataset.stamp === stamp(b) ? li : card(b); });
   if (next.length !== old.size || next.some((li, i) => $('shelf').children[i] !== li)) $('shelf').replaceChildren(...next);
-  $('empty').hidden = books.length > 0;
+  $('empty').hidden = books.length > 0; $('keep').hidden = !books.length;
   const ready = books.filter((b) => b.status === 'ready'), sum = (k) => ready.reduce((n, b) => n + b[k], 0);
   $('stats').replaceChildren(...(ready.length ? [['books', ready.length], ['pages', sum('pages')], ['views', sum('views')]] : [])
     .map(([k, n]) => el('div', {}, el('dt', { textContent: t('stats.' + k, { n }) }), el('dd', { textContent: n.toLocaleString(LANG) }))));
@@ -115,7 +87,7 @@ async function uploadAll(list) {
   for (const f of pdfs) try { await upload(f); } catch (err) { $('upload-error').textContent = `${f.name}: ${err.message}`; }
 }
 $('file').onchange = (e) => { uploadAll([...e.target.files]); e.target.value = ''; };
-const hasFiles = (e) => !$('upload-area').hidden && e.dataTransfer?.types.includes('Files');
+const hasFiles = (e) => e.dataTransfer?.types.includes('Files');
 addEventListener('dragover', (e) => { if (hasFiles(e)) { e.preventDefault(); $('drop').classList.add('over'); } });
 addEventListener('dragleave', (e) => { if (!e.relatedTarget) $('drop').classList.remove('over'); });
 addEventListener('drop', (e) => { if (hasFiles(e)) { e.preventDefault(); $('drop').classList.remove('over'); uploadAll(e.dataTransfer.files); } });
@@ -155,7 +127,6 @@ function openShare(b) {
   $('share-embed').value = `<iframe src="${linkTo(b)}" title="${title}" style="width:100%;aspect-ratio:${(ratio * .88).toFixed(2)};border:0" allow="fullscreen; clipboard-write" allowfullscreen></iframe>`;
   $('share').showModal();
 }
-if (new URLSearchParams(location.search).has('lang')) history.replaceState(null, '', '/' + location.hash);
-addEventListener('hashchange', start);
-document.addEventListener('visibilitychange', () => { if (!document.hidden && !$('shelf-area').hidden) refresh(); });
-start();
+if (new URLSearchParams(location.search).has('lang')) history.replaceState(null, '', '/');
+document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
+refresh();

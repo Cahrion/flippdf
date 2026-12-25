@@ -16,19 +16,8 @@
   <div class="wrap bar">
     <a class="brand" href="/"><img src="/s/icon.svg" alt="" width="30" height="30">Flippdf</a>
     <select id="language" aria-label="{{t.language.label}}">{{{languages}}}</select>
-    <button id="logout" class="plain" hidden>{{t.login.out}}</button>
   </div>
-  <div class="wrap" id="login-area" hidden>
-    <h1 id="login-heading">{{t.login.heading}}</h1>
-    <form id="login">
-      <p id="login-note"></p>
-      <input type="text" name="username" value="flippdf" autocomplete="username" hidden>
-      <label>{{t.login.password}}<input type="password" id="password" required minlength="8" maxlength="200" autocomplete="current-password"></label>
-      <button class="primary">{{t.login.submit}}</button>
-      <p class="alert" id="login-error" role="alert"></p>
-    </form>
-  </div>
-  <div class="wrap" id="upload-area" hidden>
+  <div class="wrap" id="upload-area">
     <h1>{{t.library.heading}}</h1>
     <label id="drop">
       <input type="file" id="file" accept="application/pdf,.pdf" multiple>
@@ -39,9 +28,10 @@
     <dl id="stats"></dl>
   </div>
 </header>
-<main class="wrap" id="shelf-area" hidden>
+<main class="wrap" id="shelf-area">
   <ul id="shelf"></ul>
   <p id="empty" hidden>{{t.library.empty}}</p>
+  <p id="keep" hidden>{{t.library.keep}}</p>
 </main>
 
 <dialog id="settings">

@@ -16,7 +16,6 @@ main :focus-visible,dialog :focus-visible{outline-color:#0b7f7a}
 .top{background:var(--wine);color:#fff;padding-block:18px 30px}
 .bar{display:flex;align-items:center;justify-content:space-between;min-height:34px}
 .brand{display:flex;align-items:center;gap:10px;color:#fff;text-decoration:none;font-weight:700;font-size:19px}
-.plain{color:#fff;border-bottom:2px solid #ffffff55;padding:4px 0;font-weight:560}.plain:hover{border-color:#fff}
 h1{font-size:clamp(30px,4.4vw,52px);line-height:1.05;font-weight:720;letter-spacing:-.025em;padding-block:34px 22px;text-wrap:balance}
 .primary{display:inline-block;background:var(--ribbon);color:var(--wine-dark);font-weight:700;border-radius:7px;padding:10px 20px;white-space:nowrap}
 .primary:hover{background:#a5e6e3}.primary:disabled{opacity:.6;cursor:wait}
@@ -26,10 +25,6 @@ dialog .primary{background:var(--wine);color:#fff}dialog .primary:hover{backgrou
 .top .alert{background:#fff;color:var(--red);font-weight:600;border-radius:7px;padding:8px 14px;margin-top:12px;width:fit-content}
 dialog .alert{color:var(--red);font-weight:600}
 
-#login{max-width:380px;display:grid;gap:14px;justify-items:start;padding-bottom:24px}
-#login label{display:grid;gap:6px;width:100%;font-weight:600}
-#login input{border:0;border-radius:7px;padding:11px 14px;background:#fff;color:var(--ink);font-weight:400}
-#login-note:empty{display:none}
 
 #drop{display:flex;flex-wrap:wrap;align-items:center;gap:12px 18px;border:2px dashed #ffffff66;border-radius:10px;padding:26px;cursor:pointer;color:#f0dfe6}
 #drop:hover,#drop.over{border-color:var(--ribbon);background:var(--wine-dark)}
@@ -79,3 +74,4 @@ dialog :is(input:not([type]),textarea){display:block;width:100%;border:1px solid
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 .bar{gap:18px}.bar .brand{margin-right:auto}
 #language{font:inherit;font-weight:560;color:#fff;background:var(--wine-dark);border:1px solid #ffffff44;border-radius:7px;padding:5px 8px;cursor:pointer}
+#keep{color:var(--muted);font-size:14px;margin-top:44px;max-width:62ch}
