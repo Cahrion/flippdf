@@ -13,15 +13,20 @@
 <meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="{{color}}">
 <link rel="icon" href="/s/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/s/base.css?v={{v}}">
 <link rel="stylesheet" href="/s/reader.css?v={{v}}">
 <script type="application/json" id="data">{{{data}}}</script>
 <script type="application/json" id="words">{{{words}}}</script>
 <script src="/s/i18n.js?v={{v}}" defer></script>
 <script src="/s/page-flip.js?v={{v}}" defer></script>
+<script src="/s/qrcode.js?v={{v}}" defer></script>
+<script src="/s/share.js?v={{v}}" defer></script>
 <script src="/s/reader.js?v={{v}}" defer></script>
 </head>
 <body>
+<div id="ambient" aria-hidden="true"></div>
 <header>
+  <a id="home" href="/" title="{{t.reader.home}}"><img src="/s/icon.svg" alt="{{t.reader.home}}" width="32" height="32"></a>
   <h1>{{title}}</h1>
   <button id="b-search" aria-expanded="false" title="{{t.reader.search}}"><svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/></svg><span>{{t.reader.search}}</span></button>
   <button id="b-share" title="{{t.book.share}}"><svg viewBox="0 0 24 24"><path d="M12 15V3.5m-4.5 4L12 3l4.5 4.5M5 12v8.5h14V12"/></svg><span>{{t.book.share}}</span></button>
@@ -42,19 +47,16 @@
 <footer>
   <button id="b-pages" aria-expanded="false" title="{{t.reader.pages}}"><svg viewBox="0 0 24 24"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z"/></svg></button>
   <button id="b-outline" aria-expanded="false" title="{{t.reader.outline}}" hidden><svg viewBox="0 0 24 24"><path d="M4 6h2m4 0h10M4 12h2m4 0h10M4 18h2m4 0h10"/></svg></button>
-  <input type="range" id="slider" min="1" step="1" aria-label="{{t.reader.page}}">
+  <div id="track"><div id="peek" hidden><img alt=""><span></span></div><input type="range" id="slider" min="1" step="1" aria-label="{{t.reader.page}}"></div>
   <output id="folio"></output>
   <button id="b-zoom-out" title="{{t.reader.zoom_out}}"><svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button>
   <button id="b-zoom-in" title="{{t.reader.zoom_in}}"><svg viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></svg></button>
   <button id="b-layout" title="{{t.reader.layout}}"><svg viewBox="0 0 24 24"><path d="M3.5 5H12v14H3.5zM12 5h8.5v14H12z"/></svg></button>
+  <button id="b-play" title="{{t.reader.play}}" aria-pressed="false"><svg viewBox="0 0 24 24"><path class="wave" d="M7 4.5v15L19.5 12z"/><path class="off" d="M8 5v14M16 5v14"/></svg></button>
   <button id="b-sound" title="{{t.reader.sound}}"><svg viewBox="0 0 24 24"><path d="M4 9.5v5h3.5L12 19V5L7.5 9.5z"/><path class="wave" d="M15.5 9a4.5 4.5 0 0 1 0 6m2.5-8.5a8 8 0 0 1 0 11"/><path class="off" d="m15.5 9.5 5 5m0-5-5 5"/></svg></button>
   <button id="b-fullscreen" title="{{t.reader.fullscreen}}"><svg viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/></svg></button>
 </footer>
-<dialog id="share" aria-label="{{t.share.heading}}">
-  <label>{{t.share.link}}<span><input id="share-link" readonly><button type="button" data-copy="share-link">{{t.share.copy}}</button></span></label>
-  <label class="check"><input type="checkbox" id="share-page"> <span id="share-page-label"></span></label>
-  <form method="dialog"><button>{{t.share.close}}</button></form>
-</dialog>
+{{>share}}
 <noscript>{{t.reader.no_script}}</noscript>
 </body>
 </html>

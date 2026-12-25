@@ -2,55 +2,79 @@
 <html lang="{{lang}}">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Flippdf</title>
 <meta name="description" content="{{t.library.description}}">
+<meta property="og:title" content="Flippdf">
+<meta property="og:description" content="{{t.library.description}}">
+<meta name="theme-color" content="#ffcf33">
 <link rel="icon" href="/s/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/s/base.css?v={{v}}">
 <link rel="stylesheet" href="/s/library.css?v={{v}}">
 <script type="application/json" id="words">{{{words}}}</script>
 <script src="/s/i18n.js?v={{v}}" defer></script>
+<script src="/s/page-flip.js?v={{v}}" defer></script>
+<script src="/s/qrcode.js?v={{v}}" defer></script>
+<script src="/s/share.js?v={{v}}" defer></script>
+<script src="/s/images-to-pdf.js?v={{v}}" defer></script>
 <script src="/s/library.js?v={{v}}" defer></script>
 </head>
 <body>
-<header class="top">
-  <div class="wrap bar">
-    <a class="brand" href="/"><img src="/s/icon.svg" alt="" width="30" height="30">Flippdf</a>
+<div class="hero" id="hero">
+  <header>
+    <a class="brand" href="/"><img src="/s/icon.svg" alt="" width="34" height="34">Flippdf</a>
+    <a href="#shelf-area" id="to-shelf" hidden>{{t.library.shelf}} <b id="shelf-count"></b></a>
     <select id="language" aria-label="{{t.language.label}}">{{{languages}}}</select>
-  </div>
-  <div class="wrap" id="upload-area">
-    <h1>{{t.library.heading}}</h1>
-    <label id="drop">
-      <input type="file" id="file" accept="application/pdf,.pdf" multiple>
-      <span class="primary">{{t.library.choose}}</span>
-      <span>{{t.library.drop}}</span>{{{expiry}}}
-    </label>
+  </header>
+  <main class="panel">
+    <input type="file" id="file" class="hidden-input" accept="application/pdf,.pdf,image/jpeg,image/png,image/webp" multiple aria-label="{{t.library.choose}}">
+    <section id="p-idle">
+      <h1>{{t.library.heading}}</h1>
+      <p class="lead">{{t.library.lead}}</p>
+      <label for="file" class="primary big"><svg viewBox="0 0 24 24"><path d="M12 16V4m-5 5 5-5 5 5M4 16v4h16v-4"/></svg>{{t.library.choose}}</label>
+      <p class="fine">{{t.library.limits}} {{{expiry}}}</p>
+    </section>
+    <section id="p-job" hidden>
+      <h1 id="job-percent"></h1>
+      <progress id="job-bar" max="1" value="0" aria-labelledby="job-title"></progress>
+      <p class="lead"><b id="job-title"></b><span id="job-status" role="status"></span></p>
+    </section>
+    <section id="p-ready" hidden>
+      <h1>{{t.ready.heading}}</h1>
+      <p class="lead" id="ready-title"></p>
+      <div class="copy wide"><input id="ready-link" readonly aria-label="{{t.share.link}}"><button type="button" class="primary" data-copy="ready-link">{{t.share.copy}}</button></div>
+      <p class="row"><a id="ready-open" class="secondary" target="_blank">{{t.ready.open}}</a><button id="ready-share" class="secondary">{{t.ready.share}}</button><label for="file" class="secondary">{{t.ready.another}}</label></p>
+    </section>
+    <section id="p-failed" hidden>
+      <h1>{{t.failed.heading}}</h1>
+      <p class="lead" id="failed-reason"></p>
+      <label for="file" class="primary big">{{t.failed.another}}</label>
+    </section>
     <p class="alert" id="upload-error" role="alert"></p>
-    <dl id="stats"></dl>
-  </div>
-</header>
-<main class="wrap" id="shelf-area">
-  <ul id="shelf"></ul>
-  <p id="empty" hidden>{{t.library.empty}}</p>
-  <p id="keep" hidden>{{t.library.keep}}</p>
-</main>
+  </main>
+  <div id="stage" aria-hidden="true"></div>
+  <div id="drop-hint" aria-hidden="true"><span>{{t.library.drop}}</span></div>
+</div>
 
-<dialog id="settings">
+<section id="shelf-area" hidden>
+  <h2>{{t.library.shelf}}</h2>
+  <p id="stats"></p>
+  <ul id="shelf"></ul>
+</section>
+<footer><p>{{t.library.keep}}</p><p>{{t.library.safe}} <a href="https://github.com/Cahrion/flippdf" rel="noopener">{{t.library.source}}</a></p></footer>
+
+<dialog id="settings" aria-labelledby="settings-heading">
   <form method="dialog" id="settings-form">
-    <h2>{{t.settings.heading}}</h2>
+    <div class="dialog-head"><h2 id="settings-heading">{{t.settings.heading}}</h2><button type="button" class="round" id="s-cancel" aria-label="{{t.settings.cancel}}"><svg viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg></button></div>
     <label>{{t.settings.title}}<input id="s-title" required maxlength="150"></label>
     <label>{{t.settings.description}}<textarea id="s-description" rows="2" maxlength="500"></textarea><small>{{t.settings.description_hint}}</small></label>
     <fieldset><legend>{{t.settings.background}}</legend><div id="s-color"></div></fieldset>
-    <label class="check"><input type="checkbox" id="s-published"> {{t.settings.published}} <small>{{t.settings.published_hint}}</small></label>
-    <label class="check"><input type="checkbox" id="s-downloadable"> {{t.settings.downloadable}}</label>
+    <label class="check"><input type="checkbox" role="switch" id="s-published"><span>{{t.settings.published}}<small>{{t.settings.published_hint}}</small></span></label>
+    <label class="check"><input type="checkbox" role="switch" id="s-downloadable"><span>{{t.settings.downloadable}}</span></label>
     <p class="alert" id="settings-error" role="alert"></p>
-    <div class="buttons"><button type="button" class="danger" id="s-delete">{{t.settings.delete}}</button><button type="button" class="secondary" id="s-cancel">{{t.settings.cancel}}</button><button class="primary">{{t.settings.save}}</button></div>
+    <div class="buttons"><button type="button" class="danger" id="s-delete">{{t.settings.delete}}</button><button class="primary">{{t.settings.save}}</button></div>
   </form>
 </dialog>
-<dialog id="share">
-  <h2>{{t.share.heading}}</h2>
-  <label>{{t.share.link}}<span class="copy"><input id="share-link" readonly><button type="button" class="primary" data-copy="share-link">{{t.share.copy}}</button></span></label>
-  <label>{{t.share.embed}}<span class="copy"><textarea id="share-embed" rows="3" readonly></textarea><button type="button" class="primary" data-copy="share-embed">{{t.share.copy}}</button></span></label>
-  <form method="dialog" class="buttons"><button class="secondary">{{t.share.close}}</button></form>
-</dialog>
+{{>share}}
 </body>
 </html>

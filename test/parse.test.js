@@ -31,7 +31,7 @@ test('every language has the same keys and placeholders', () => {
 
 test('every key used by the code exists', () => {
   const en = JSON.parse(readFileSync(new URL('../lang/en.json', import.meta.url), 'utf8'));
-  for (const f of ['public/library.html', 'public/reader.html', 'public/error.html', 'public/library.js', 'public/reader.js', 'public/i18n.js', 'server.js', 'src/convert.js']) {
+  for (const f of ['public/library.html', 'public/reader.html', 'public/error.html', 'public/library.js', 'public/reader.js', 'public/i18n.js', 'public/share.html', 'public/share.js', 'server.js', 'src/convert.js']) {
     const code = readFileSync(new URL('../' + f, import.meta.url), 'utf8');
     for (const [, a, b, c] of code.matchAll(/\{\{t\.([\w.]+)\}\}|\bt\('([\w.]+)'|'((?:error|fail)\.\w+)'/g)) {
       const key = a || b || c;

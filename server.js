@@ -36,14 +36,14 @@ for (const f of readdirSync(PUBLIC, { recursive: true, withFileTypes: true })) {
 const version = sha(Buffer.concat([...assets.values()])).slice(0, 10);
 const limits = { mb: MAX_FILE / 2 ** 20, pages: MAX_PAGES };
 
-/* Templates: {{t.…}} is a translation, {{name}} an escaped value, {{{name}}} a raw one */
+/* Templates: {{>share}} is the shared dialog, {{t.…}} is a translation, {{name}} an escaped value, {{{name}}} a raw one */
 function page(file, lang, values = {}) {
   const words = { ...languages.en, ...languages[lang] };
   const all = { ...values, lang, v: version };
   const raw = { ...values.raw, words: JSON.stringify(words).replace(/</g, '\\u003c'),
     languages: Object.entries(languages).map(([code, w]) => `<option value="${code}"${code === lang ? ' selected' : ''}>${escape(w.language)}</option>`).join('') };
-  raw.expiry = KEEP_MS ? `<span>${escape(translate(lang, 'library.expiry', { n: KEEP_MS / 864e5 }))}</span>` : '';
-  return assets.get('/s/' + file).toString()
+  raw.expiry = KEEP_MS ? escape(translate(lang, 'library.expiry', { n: KEEP_MS / 864e5 })) : '';
+  return assets.get('/s/' + file).toString().replace('{{>share}}', () => assets.get('/s/share.html').toString())
     .replace(/\{\{\{(\w+)\}\}\}|\{\{t\.([\w.]+)\}\}|\{\{(\w+)\}\}/g, (_, r, t, name) => (r ? raw[r] ?? '' : escape(t ? translate(lang, t, limits) : all[name] ?? '')));
 }
 
@@ -105,7 +105,7 @@ async function api(req, res, route, query) {
     const title = String(body.name || '').replace(/\.pdf$/i, '').replace(/[_\s]+/g, ' ').trim().slice(0, 150) || 'PDF';
     await mkdir(bookDir(id), { recursive: true });
     await (await open(path.join(bookDir(id), 'source.pdf'), 'w')).close();
-    db.prepare("INSERT INTO book(id,owner,title,status,size,created) VALUES(?,?,?,'uploading',?,?)").run(id, sha(mark), title, body.size, Date.now());
+    db.prepare("INSERT INTO book(id,owner,title,color,status,size,created) VALUES(?,?,?,'#2c1030','uploading',?,?)").run(id, sha(mark), title, body.size, Date.now());
     return json(res, publicBook(getBook(id)), 201, { 'Set-Cookie': `flip_owner=${mark}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=34560000` });
   }
   const m = /^\/api\/books\/(\w{10})(\/chunk)?$/.exec(route);

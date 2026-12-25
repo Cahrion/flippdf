@@ -9,7 +9,9 @@ Turn PDF files into books with pages that flip. Upload a PDF, get a link, share 
 - Search inside the book with highlighted matches
 - Links and table of contents from the PDF keep working
 - Page thumbnails, full screen, page sound, optional PDF download
-- Links that open at a given page, embed code, preview image when shared
+- Links that open at a given page, QR codes, embed code, preview image when shared
+- Books from photos: JPG, PNG and WebP images become pages, converted in the browser
+- Automatic page turning
 - Upload many files at once; interrupted uploads continue where they stopped
 - Optional automatic deletion after a number of days
 - English and Turkish interface, easy to extend
@@ -76,7 +78,7 @@ PDFs are converted on the server, one at a time and at low priority. Poppler ren
 
 ## Credits
 
-Page flip by [StPageFlip](https://github.com/Nodlik/StPageFlip) (MIT). Typeface: [Schibsted Grotesk](https://github.com/schibsted/schibsted-grotesk) (OFL).
+Page flip by [StPageFlip](https://github.com/Nodlik/StPageFlip) and QR codes by [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator) (MIT). Typefaces: [Gabarito](https://github.com/naipefoundry/gabarito) and [Schibsted Grotesk](https://github.com/schibsted/schibsted-grotesk) (OFL).
 
 ## License
 

@@ -1,0 +1,15 @@
+<dialog id="share" aria-labelledby="share-heading">
+  <div class="dialog-head"><h2 id="share-heading">{{t.share.heading}}</h2><form method="dialog"><button class="round" aria-label="{{t.share.close}}"><svg viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg></button></form></div>
+  <div class="share-top">
+    <div id="share-qr" role="img" aria-label="{{t.share.qr}}"></div>
+    <div>
+      <label for="share-link">{{t.share.link}}</label>
+      <div class="copy"><input id="share-link" readonly><button type="button" class="primary" data-copy="share-link">{{t.share.copy}}</button></div>
+      <label class="check" id="share-page-row" hidden><input type="checkbox" id="share-page"><span id="share-page-label"></span></label>
+      <div id="share-targets"></div>
+    </div>
+  </div>
+  <details><summary>{{t.share.embed}}</summary>
+    <div class="copy"><textarea id="share-embed" rows="3" readonly aria-label="{{t.share.embed}}"></textarea><button type="button" class="primary" data-copy="share-embed">{{t.share.copy}}</button></div>
+  </details>
+</dialog>

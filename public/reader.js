@@ -65,7 +65,7 @@ function measure() {
   const mustBeSingle = COUNT === 1 || W < H;
   single = mustBeSingle || (layout ? layout === 'single' : RATIO > 1.15);
   $('b-layout').disabled = mustBeSingle;
-  pageWidth = Math.floor(Math.min((W - (narrow ? 16 : 130)) / (single ? 1 : 2), (H - (narrow ? 12 : 24)) * RATIO));
+  pageWidth = Math.floor(Math.min((W - (narrow ? 16 : 130)) / (single ? 1 : 2), (H - (narrow ? 20 : 34)) * RATIO));
   const height = Math.floor(pageWidth / RATIO);
   bookEl.classList.toggle('single', single);
   if (!flip) {
@@ -94,7 +94,7 @@ function center(i) {
 function update() {
   const shown = visible();
   $('folio').textContent = `${shown.map((i) => i + 1).join('-')} / ${COUNT}`;
-  $('slider').value = shown[0] + 1;
+  $('slider').value = shown[0] + 1; $('slider').style.setProperty('--at', (COUNT > 1 ? shown.at(-1) === COUNT - 1 ? 1 : shown[0] / (COUNT - 1) : 1) * 100 + '%');
   $('prev').disabled = shown[0] === 0; $('next').disabled = shown.at(-1) === COUNT - 1;
   history.replaceState(null, '', location.pathname + location.search + (shown[0] ? '#p=' + (shown[0] + 1) : ''));
   for (const b of $('side-pages').children) b.setAttribute('aria-current', shown.includes(+b.dataset.i));
@@ -280,9 +280,32 @@ $('slider').onchange = () => { goTo($('slider').value - 1); $('slider').blur(); 
 if (BOOK.downloadable) { $('b-download').hidden = false; $('b-download').href = `/b/${BOOK.id}/download`; }
 if (document.fullscreenEnabled) $('b-fullscreen').onclick = () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen());
 else $('b-fullscreen').hidden = true;
-const writeLink = () => { $('share-link').value = `${location.origin}/b/${BOOK.id}` + ($('share-page').checked ? '#p=' + (visible()[0] + 1) : ''); };
-$('b-share').onclick = () => { $('share-page-label').textContent = t('share.from_page', { page: visible()[0] + 1 }); writeLink(); $('share').showModal(); };
-$('share-page').onchange = writeLink;
+$('b-share').onclick = () => openShare({ url: `${location.origin}/b/${BOOK.id}`, title: document.title, ratio: RATIO, page: visible()[0] + 1 });
+
+/* Automatic page turning stops at the end or as soon as the reader takes over */
+let playing = 0;
+function play(on) {
+  clearInterval(playing); playing = 0;
+  $('b-play').classList.toggle('muted', on); $('b-play').setAttribute('aria-pressed', on);
+  if (!on) return;
+  if (visible().at(-1) === COUNT - 1) goTo(0); else next();
+  playing = setInterval(() => { if (visible().at(-1) === COUNT - 1) play(false); else next(); }, 4500);
+}
+$('b-play').onclick = () => play(!playing);
+$('b-play').hidden = COUNT === 1;
+$('stage').addEventListener('pointerdown', () => { if (playing) play(false); }, true);
+
+/* Page preview above the slider */
+function peek(i) {
+  $('peek').hidden = i === null;
+  if (i === null) return;
+  $('peek').querySelector('img').src = imageUrl('t', i); $('peek').querySelector('span').textContent = i + 1;
+  $('peek').style.left = (COUNT > 1 ? i / (COUNT - 1) : 0) * 100 + '%';
+}
+$('slider').addEventListener('pointermove', (e) => { const r = $('slider').getBoundingClientRect(); if (COUNT > 1) peek(Math.round(clamp((e.clientX - r.left - 9) / (r.width - 18), 0, 1) * (COUNT - 1))); });
+for (const type of ['pointerleave', 'pointercancel', 'change', 'blur']) $('slider').addEventListener(type, () => peek(null));
+$('ambient').style.backgroundImage = `url(${imageUrl('t', 0)})`;
+
 addEventListener('hashchange', () => goTo(pageFromHash()));
 addEventListener('keydown', (e) => {
   if ($('share').open || e.ctrlKey || e.metaKey || e.altKey || e.target.matches('input,select')) return;
