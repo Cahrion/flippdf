@@ -8,6 +8,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { DATA, db, getBook, updateBook, bookDir } from './src/db.js';
 import { runQueue, MAX_PAGES } from './src/convert.js';
+import { isPdf } from './src/scan.js';
 import { languages, pickLanguage, translate } from './src/i18n.js';
 
 const PORT = +(process.env.PORT || 5620);
@@ -16,6 +17,7 @@ const URL_BASE = process.env.FLIPPDF_URL || `http://localhost:${PORT}`;
 const PUBLIC = path.join(path.dirname(fileURLToPath(import.meta.url)), 'public');
 const MAX_FILE = +(process.env.FLIPPDF_MAX_MB || 300) * 2 ** 20, MAX_CHUNK = 10 << 20, KEEP_FREE = 4 * 2 ** 30;
 const DAILY_BOOKS = +(process.env.FLIPPDF_DAILY_BOOKS || 20), DAILY_BYTES = +(process.env.FLIPPDF_DAILY_MB || 1000) * 2 ** 20;
+const KEEP_MS = +(process.env.FLIPPDF_KEEP_DAYS || 0) * 864e5; // 0 keeps books forever
 const TYPES = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
   '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.txt': 'text/plain; charset=utf-8' };
 
@@ -40,6 +42,7 @@ function page(file, lang, values = {}) {
   const all = { ...values, lang, v: version };
   const raw = { ...values.raw, words: JSON.stringify(words).replace(/</g, '\\u003c'),
     languages: Object.entries(languages).map(([code, w]) => `<option value="${code}"${code === lang ? ' selected' : ''}>${escape(w.language)}</option>`).join('') };
+  raw.expiry = KEEP_MS ? `<span>${escape(translate(lang, 'library.expiry', { n: KEEP_MS / 864e5 }))}</span>` : '';
   return assets.get('/s/' + file).toString()
     .replace(/\{\{\{(\w+)\}\}\}|\{\{t\.([\w.]+)\}\}|\{\{(\w+)\}\}/g, (_, r, t, name) => (r ? raw[r] ?? '' : escape(t ? translate(lang, t, limits) : all[name] ?? '')));
 }
@@ -78,7 +81,7 @@ function countUpload(req, size) {
   uploads.set(ip, { books: used.books + 1, bytes: used.bytes + size });
 }
 
-const publicBook = ({ outline, large, owner, ...b }) => ({ ...b, downloadable: !!b.downloadable, published: !!b.published });
+const publicBook = ({ outline, large, owner, ...b }) => ({ ...b, downloadable: !!b.downloadable, published: !!b.published, expires: KEEP_MS ? b.created + KEEP_MS : null });
 const writing = new Set(); // one chunk at a time per book
 
 async function api(req, res, route, query) {
@@ -120,11 +123,12 @@ async function api(req, res, route, query) {
         next(size > MAX_CHUNK || have + size > book.size ? new HttpError(413, 'error.bad_request') : null, c);
       } });
       await pipeline(req, limit, createWriteStream(file, { flags: 'a' }));
-      const offset = (await stat(file)).size;
+      const offset = have + size;
       if (offset === book.size) {
         const f = await open(file), head = Buffer.alloc(1024);
         await f.read(head, 0, 1024, 0); await f.close();
-        updateBook(book.id, head.includes('%PDF-') ? { status: 'queued' } : { status: 'failed', error: 'fail.not_pdf' });
+        if (isPdf(head)) updateBook(book.id, { status: 'queued' });
+        else { updateBook(book.id, { status: 'failed', error: 'fail.not_pdf' }); await rm(bookDir(book.id), { recursive: true, force: true }); }
         runQueue();
       }
       return json(res, { offset });
@@ -159,7 +163,7 @@ async function sendFile(req, res, file, headers) {
 async function bookRoute(req, res, route, query) {
   const m = /^\/b\/(\w{10})(?:\/(.*))?$/.exec(route);
   const book = m && getBook(m[1]);
-  if (!book || book.status !== 'ready' || (!book.published && !owns(req, book))) throw new HttpError(404, 'error.book_missing');
+  if (!book || book.status !== 'ready' || (KEEP_MS && book.created + KEEP_MS < Date.now()) || (!book.published && !owns(req, book))) throw new HttpError(404, 'error.book_missing');
   const rest = m[2] || '', image = /^([tml])\/(\d{1,4})\.jpg$/.exec(rest), dir = bookDir(book.id);
   // A CDN may keep an unpublished book's images for up to an hour
   const cache = book.published ? 'public, max-age=86400, s-maxage=3600' : 'private, no-store';
@@ -168,7 +172,7 @@ async function bookRoute(req, res, route, query) {
   if (rest === 'download') {
     if (!book.downloadable && !owns(req, book)) throw new HttpError(404, 'error.not_found');
     const name = encodeURIComponent(book.title).replace(/['()*]/g, (c) => '%' + c.charCodeAt(0).toString(16));
-    return sendFile(req, res, path.join(dir, 'source.pdf'), { 'Content-Type': 'application/pdf', 'Cache-Control': 'private, no-store',
+    return sendFile(req, res, path.join(dir, 'clean.pdf'), { 'Content-Type': 'application/pdf', 'Cache-Control': 'private, no-store',
       'Content-Disposition': `attachment; filename="book.pdf"; filename*=UTF-8''${name}.pdf` });
   }
   if (rest === 'view' && req.method === 'POST') {
@@ -215,14 +219,14 @@ const server = http.createServer(async (req, res) => {
 });
 server.requestTimeout = 10 * 60e3;
 
-// Resume conversions cut off by a restart; drop uploads abandoned for a day
+// Resume conversions cut off by a restart; drop expired books and uploads abandoned for a day
 db.exec("UPDATE book SET status='queued' WHERE status='converting'");
 async function sweep() {
-  for (const { id } of db.prepare("SELECT id FROM book WHERE status='uploading' AND created<?").all(Date.now() - 864e5)) {
+  for (const { id } of db.prepare("SELECT id FROM book WHERE (status='uploading' AND created<?) OR created<?").all(Date.now() - 864e5, KEEP_MS ? Date.now() - KEEP_MS : 0)) {
     db.prepare('DELETE FROM book WHERE id=?').run(id);
     await rm(bookDir(id), { recursive: true, force: true });
   }
 }
-sweep(); setInterval(sweep, 6 * 3600e3).unref();
+sweep(); setInterval(sweep, 5 * 60e3).unref();
 runQueue();
 server.listen(PORT, HOST, () => console.log(`Flippdf is running at http://${HOST}:${PORT}`));

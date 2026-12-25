@@ -38,13 +38,20 @@ function jobCard(b) {
   return el('span', { className: 'job' }, el('b', {}, (Math.floor(ratio * 100) / 100).toLocaleString(LANG, { style: 'percent' })),
     uploading ? t('job.uploading') : b.status === 'queued' ? t('job.queued') : b.pages ? t('job.converting', b) : t('job.starting'), bar);
 }
-const stamp = (b) => JSON.stringify([b, sending.get(b.id)]);
+const relative = new Intl.RelativeTimeFormat(LANG);
+function expiry(b) {
+  if (!b.expires) return '';
+  const hours = Math.max(1, Math.round((b.expires - Date.now()) / 36e5));
+  return t('book.expires', { when: hours >= 48 ? relative.format(Math.round(hours / 24), 'day') : relative.format(hours, 'hour') });
+}
+const stamp = (b) => JSON.stringify([b, sending.get(b.id), expiry(b)]);
 function card(b) {
   const ready = b.status === 'ready';
   const cover = el(ready ? 'a' : 'div', { className: 'cover' }, ready ? el('span', {}, el('img', { src: `/b/${b.id}/t/1.jpg`, alt: '', loading: 'lazy' })) : jobCard(b));
   if (ready) Object.assign(cover, { href: '/b/' + b.id, target: '_blank', ariaLabel: t('book.open', b) });
   const meta = el('p', { className: 'meta' }, ready ? `${t('book.pages', { n: b.pages })}, ${t('book.views', { n: b.views })}` : formatSize(b.size));
   if (ready && !b.published) meta.append(el('br'), el('strong', {}, t('book.unpublished')));
+  if (ready && b.expires) meta.append(el('br'), expiry(b));
   const actions = el('div', { className: 'actions' });
   if (ready) actions.append(el('button', { textContent: t('book.share'), onclick: () => openShare(b) }), el('button', { textContent: t('book.settings'), onclick: () => openSettings(b) }));
   else if (!sending.has(b.id)) actions.append(el('button', { textContent: t('book.delete'), onclick: () => remove(b) }));

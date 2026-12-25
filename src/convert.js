@@ -5,6 +5,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { db, getBook, updateBook, bookDir } from './db.js';
 import { jpegSize, parseWords } from './parse.js';
+import { findActiveContent } from './scan.js';
 
 const exec = promisify(execFile);
 const INFO = path.join(path.dirname(fileURLToPath(import.meta.url)), 'pdf-info.mjs');
@@ -30,6 +31,7 @@ async function render(pdf, dir, size, page) {
 
 async function convert(id) {
   const dir = bookDir(id), pdf = path.join(dir, 'source.pdf');
+  if (findActiveContent(await readFile(pdf))) throw new ConvertError('fail.active');
   let info;
   try { info = (await run('pdfinfo', [pdf])).stdout; }
   catch (e) { throw new ConvertError(/password/i.test(e.stderr || '') ? 'fail.password' : 'fail.unreadable'); }
@@ -43,6 +45,7 @@ async function convert(id) {
   let extra = { pages: [], outline: [] };
   try { extra = JSON.parse((await run(process.execPath, ['--max-old-space-size=300', INFO, pdf], 180e3)).stdout); }
   catch (e) { console.error(id, 'links:', reason(e)); }
+  if (extra.active) throw new ConvertError('fail.active');
   let words = [];
   try {
     const out = path.join(dir, 'text.html');
@@ -52,6 +55,11 @@ async function convert(id) {
   } catch (e) { console.error(id, 'text:', reason(e)); }
   await writeFile(path.join(dir, 'text.json'), JSON.stringify(words));
   await writeFile(path.join(dir, 'links.json'), JSON.stringify(extra.pages.map((p) => p.links)));
+
+  // The download is drawn anew, so nothing but visible pages survives from the upload
+  const clean = path.join(dir, 'clean.pdf');
+  try { await run('pdftocairo', ['-pdf', '-origpagesizes', pdf, clean], 300e3); }
+  catch (e) { console.error(id, 'clean copy:', reason(e)); await rm(clean, { force: true }); updateBook(id, { downloadable: 0 }); }
 
   const seen = new Map();
   for (let page = 1; page <= pages; page++) {
@@ -67,6 +75,8 @@ async function convert(id) {
   updateBook(id, { width, height, status: 'ready', outline: JSON.stringify(extra.outline) });
 }
 
+const dropSource = (id) => rm(path.join(bookDir(id), 'source.pdf'), { force: true });
+
 async function renderLarge(id) {
   const { pages } = getBook(id), dir = bookDir(id);
   for (let page = 1; page <= pages; page++) {
@@ -75,6 +85,7 @@ async function renderLarge(id) {
     if (!(await stat(path.join(dir, 'l', page + '.jpg')).catch(() => null))) await render(path.join(dir, 'source.pdf'), dir, 'l', page);
   }
   updateBook(id, { large: 1 });
+  await dropSource(id);
 }
 
 let running = false;
@@ -89,6 +100,7 @@ export async function runQueue() {
         try { await convert(next.id); } catch (e) {
           console.error(next.id, reason(e));
           updateBook(next.id, { status: 'failed', error: e instanceof ConvertError ? e.message : 'fail.unknown' });
+          await rm(bookDir(next.id), { recursive: true, force: true });
         }
         if (!getBook(next.id)) await rm(bookDir(next.id), { recursive: true, force: true });
         continue;
@@ -98,6 +110,7 @@ export async function runQueue() {
       try { await renderLarge(waiting.id); } catch (e) {
         console.error(waiting.id, 'large images:', reason(e));
         updateBook(waiting.id, { large: -1 }); // the reader falls back to medium images
+        await dropSource(waiting.id);
       }
       if (!getBook(waiting.id)) await rm(bookDir(waiting.id), { recursive: true, force: true });
     }

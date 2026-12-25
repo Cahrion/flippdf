@@ -18,10 +18,12 @@ const isSafe = (url) => /^(https?:|mailto:|tel:)/i.test(url || '');
 const unit = (n) => Math.round(n * 10000); // positions are stored in 1/10000 of the page
 
 const pages = [];
+let pageScripts = false;
 for (let i = 1; i <= doc.numPages; i++) {
   const page = await doc.getPage(i);
   const view = page.getViewport({ scale: 1 });
   const links = [];
+  if (await page.getJSActions().catch(() => null)) pageScripts = true;
   for (const a of await page.getAnnotations()) {
     if (a.subtype !== 'Link') continue;
     const target = isSafe(a.url) ? a.url : a.dest ? await pageOf(a.dest) : 0;
@@ -35,6 +37,8 @@ for (let i = 1; i <= doc.numPages; i++) {
   page.cleanup();
 }
 
+// Reads through encryption and unusual compression, which the byte scan cannot
+const active = pageScripts || !!(await doc.getJSActions().catch(() => null)) || !!(await doc.getAttachments().catch(() => null));
 const outline = [];
 async function walk(items, depth) {
   for (const item of items || []) {
@@ -45,4 +49,4 @@ async function walk(items, depth) {
   }
 }
 await walk(await doc.getOutline(), 0);
-process.stdout.write(JSON.stringify({ pages, outline }), () => process.exit(0));
+process.stdout.write(JSON.stringify({ pages, outline, active }), () => process.exit(0));

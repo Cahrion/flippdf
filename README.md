@@ -11,6 +11,7 @@ Turn PDF files into books with pages that flip. Upload a PDF, get a link, share 
 - Page thumbnails, full screen, page sound, optional PDF download
 - Links that open at a given page, embed code, preview image when shared
 - Upload many files at once; interrupted uploads continue where they stopped
+- Optional automatic deletion after a number of days
 - English and Turkish interface, easy to extend
 
 There are no accounts. Anyone who can open the site can upload, and each browser sees and manages only the books it uploaded. Anyone with a book's link can read it while the book is published. To keep an instance private, put it behind your proxy's authentication.
@@ -18,7 +19,7 @@ There are no accounts. Anyone who can open the site can upload, and each browser
 ## Requirements
 
 - Node.js 22.13 or newer
-- [Poppler](https://poppler.freedesktop.org/) command line tools: `pdfinfo`, `pdftoppm`, `pdftotext`
+- [Poppler](https://poppler.freedesktop.org/) command line tools: `pdfinfo`, `pdftoppm`, `pdftotext`, `pdftocairo`
   (Debian and Ubuntu: `apt install poppler-utils`, macOS: `brew install poppler`)
 
 ## Run it
@@ -46,10 +47,20 @@ npm run delete-book -- <id or link>
 | `FLIPPDF_DATA` | `./data` | Where books and the database are stored |
 | `FLIPPDF_LANG` | `en` | Language when the visitor's own is not available |
 | `FLIPPDF_MAX_MB` | `300` | Largest PDF accepted |
+| `FLIPPDF_KEEP_DAYS` | `0` | Delete books after this many days, `0` keeps them |
 | `FLIPPDF_DAILY_BOOKS` | `20` | Uploads per address per day |
 | `FLIPPDF_DAILY_MB` | `1000` | Uploaded megabytes per address per day |
 
 A book takes roughly 1 to 3 MB of disk per page, mostly for zoom images. Uploads are refused when less than 4 GB would stay free.
+
+## Safety
+
+- Only files that are PDFs by content are accepted, whatever their name says.
+- PDFs with scripts, attached files, media players or launch commands are refused.
+- Readers never receive the uploaded file. They see page images, and the download is a PDF redrawn on the server. The upload is deleted once the images are ready.
+- The systemd unit in `deploy/` gives the converters no network access and no access to the rest of the system.
+
+These checks do not judge what a book says or where its links lead. Use `delete-book` for that.
 
 ## Put it on a server
 

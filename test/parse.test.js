@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { jpegSize, parseWords } from '../src/parse.js';
+import { deflateSync } from 'node:zlib';
+import { isPdf, findActiveContent } from '../src/scan.js';
 import { pickLanguage, translate } from '../src/i18n.js';
 
 test('reads the size of a JPEG', () => {
@@ -45,4 +47,22 @@ test('picks the language and plural form', () => {
   assert.equal(pickLanguage({ headers: { cookie: 'flip_lang=en' } }, new URLSearchParams('lang=tr')), 'tr');
   assert.equal(translate('en', 'book.pages', { n: 1 }), '1 page');
   assert.equal(translate('en', 'book.pages', { n: 1200 }), '1,200 pages');
+});
+
+test('recognises PDFs by content', () => {
+  assert.ok(isPdf(Buffer.from('%PDF-1.7\n')));
+  assert.ok(!isPdf(Buffer.from('MZ\x90 %PDF-1.7')));
+  assert.ok(!isPdf(Buffer.from('<html>%PDF-1.7')));
+});
+
+test('finds active content, also when obfuscated or compressed', () => {
+  const scan = (s) => findActiveContent(Buffer.from(s, 'latin1'));
+  const objStm = (s) => `5 0 obj <</Type/ObjStm/Filter/FlateDecode>>stream\r\n${deflateSync(s).toString('latin1')}\nendstream endobj`;
+  assert.equal(scan('1 0 obj <</S/JavaScript/JS(app.alert)>> endobj'), 'JavaScript');
+  assert.equal(scan('1 0 obj <</S/J#61vaScript>> endobj'), 'JavaScript');
+  assert.equal(scan('1 0 obj <</S /Launch /F(cmd.exe)>> endobj'), 'Launch');
+  assert.equal(scan(objStm('1 0 <</Type/Catalog/Names<</EmbeddedFiles 3 0 R>>>>')), 'EmbeddedFiles');
+  assert.equal(scan(objStm('1 0 <</Type/Page/Annots[<</S/URI/URI(https://example.com)>>]>>')), null);
+  assert.equal(scan('1 0 obj <</Length 9>>stream\n/JS /Launch\nendstream endobj'), null);
+  assert.equal(scan('1 0 obj <</JSON 1/LaunchPad 2>> endobj'), null);
 });

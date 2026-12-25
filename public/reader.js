@@ -20,7 +20,7 @@ const pages = Array.from({ length: COUNT }, (_, i) => {
     const a = document.createElement('a');
     a.style.cssText = `left:${x / 100}%;top:${y / 100}%;width:${w / 100}%;height:${h / 100}%`;
     if (typeof target === 'number') { a.href = '#p=' + target; a.ariaLabel = t('reader.go_to', { page: target }); }
-    else { a.href = target; a.target = '_blank'; a.rel = 'noopener'; a.title = target; }
+    else { a.href = target; a.target = '_blank'; a.rel = 'noopener noreferrer nofollow'; a.title = target; }
     page.append(a);
   }
   return page;
