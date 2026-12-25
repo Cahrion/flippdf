@@ -2,6 +2,10 @@
 
 Turn PDF files into books with pages that flip. Upload a PDF, get a link, share it or embed it in your site. Self-hosted, one small Node.js process, no build step.
 
+![The home page: a book you can flip, next to the upload button](docs/home.jpg)
+
+![The reader: a page bending while it turns](docs/reader.jpg)
+
 ## What it does
 
 - Realistic page flip with mouse, touch and keyboard, one or two pages at a time
@@ -12,6 +16,7 @@ Turn PDF files into books with pages that flip. Upload a PDF, get a link, share 
 - Links that open at a given page, QR codes, embed code, preview image when shared
 - Books from photos: JPG, PNG and WebP images become pages, converted in the browser
 - Automatic page turning
+- A book reopens at the page where its reader left it
 - Pages that bend like paper while you drag them, drawn with plain CSS 3D (`public/flipbook.js`, usable on its own)
 - Books fly from the shelf into the reader and open by themselves
 - Upload many files at once; interrupted uploads continue where they stopped

@@ -1,0 +1,12 @@
+{
+  "name": "Flippdf",
+  "short_name": "Flippdf",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#ffcf33",
+  "theme_color": "#ffcf33",
+  "icons": [
+    { "src": "/s/icon.svg", "sizes": "any", "type": "image/svg+xml" },
+    { "src": "/s/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}

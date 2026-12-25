@@ -60,6 +60,7 @@ footer>button:hover:not(:disabled){background:var(--hover)}
 #search-box{width:100%;border:0;background:#fff;color:var(--plum);border-radius:99px;padding:12px 18px;margin-top:4px}
 #search-status{margin:12px 12px 8px;opacity:.85}
 header,footer,.arrow{transition:opacity .35s}.quiet :is(header,footer,.arrow){opacity:0;pointer-events:none}.quiet #stage{cursor:none}
+.framed #language{display:none}
 noscript{position:fixed;inset:40% 20px auto;text-align:center}
 @media(max-width:760px){
   header{padding:8px 12px;gap:2px}header span{display:none}header>:where(button,a:not(#home)){padding:0 10px}header h1{font-size:17px}#language{max-width:66px;padding:0 8px}

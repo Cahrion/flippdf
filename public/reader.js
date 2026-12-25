@@ -35,6 +35,7 @@ function loadImage(i, size) {
   img.alt = ''; img.draggable = false;
   img.onload = () => {
     if (page.dataset.wanted === undefined || RANK[page.dataset.size] >= RANK[size]) return;
+    if (Math.abs(img.naturalWidth / img.naturalHeight / RATIO - 1) < .01) img.style.objectFit = 'fill'; // hides rounding slivers
     page.querySelector(':scope>img')?.remove(); page.prepend(img); page.dataset.size = size; page.dispatchEvent(new Event('drawn'));
   };
   img.onerror = () => { if (page.dataset.wanted === size) delete page.dataset.wanted; };
@@ -50,6 +51,18 @@ function loadAround() {
 }
 const loadSharp = () => { if (zoom > 1.2 && BOOK.large) for (const i of visible()) loadImage(i, 'l'); };
 const visible = () => flip.sides(flip.first(current)).filter((i) => i !== null);
+
+/* The last page of the 50 books read most recently, so a book reopens where it was left */
+let places = {};
+try { places = JSON.parse(store.get('flip-places')) || {}; } catch {}
+const leftAt = places[BOOK.id] || 0;
+let started = false;
+function remember(i) {
+  if (!started) return;
+  delete places[BOOK.id];
+  if (i) places[BOOK.id] = i;
+  store.set('flip-places', JSON.stringify(Object.fromEntries(Object.entries(places).slice(-50))));
+}
 
 /* Layout */
 const pageFromHash = () => { const m = /[#&]p=(\d+)/.exec(location.hash); return m ? clamp(+m[1], 1, COUNT) - 1 : 0; };
@@ -82,6 +95,7 @@ function update() {
   history.replaceState(null, '', location.pathname + location.search + (shown[0] ? '#p=' + (shown[0] + 1) : ''));
   for (const b of $('side-pages').children) b.setAttribute('aria-current', shown.includes(+b.dataset.i));
   if (!$('side').hidden) $('side-pages').querySelector('[aria-current=true]')?.scrollIntoView({ block: 'nearest' });
+  remember(shown[0]);
   loadAround();
 }
 function next() { if (flip.can(1)) flip.next(); }
@@ -322,8 +336,11 @@ if (!current && !reducedMotion && COUNT > 1 && flip) {
     const r = pages[0].getBoundingClientRect(), dx = flight.x - r.left - r.width / 2, dy = flight.y - r.top - r.height / 2;
     $('shift').animate([{ translate: `${dx}px ${dy}px`, scale: flight.h / r.height }, { translate: '0 0', scale: 1 }], { duration: 320, easing: 'ease-out' });
   }
-  setTimeout(() => { if (!touched && !current && !document.hidden) single ? flip.hint() : next(); }, landed ? 420 : 900);
-}
+  setTimeout(() => { if (!touched && !current && !document.hidden) { started = true; if (leftAt > 1 && leftAt < COUNT) goTo(leftAt); else if (single) flip.hint(); else next(); } }, landed ? 420 : 900);
+} else started = true;
+for (const type of ['pointerdown', 'keydown']) addEventListener(type, () => { started = true; }, { once: true, capture: true });
+// Inside another site the logo opens the app in its own tab
+if (window.top !== window) { $('home').target = '_blank'; $('home').rel = 'noopener'; document.body.classList.add('framed'); }
 
 // Count one view per visitor, book and day
 const viewKey = 'flip-view-' + BOOK.id, today = new Date().toDateString();

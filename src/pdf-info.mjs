@@ -1,9 +1,9 @@
 // Runs as its own process. Prints page sizes, link areas and the outline as JSON.
-import { readFileSync } from 'node:fs';
+import { pathToFileURL } from 'node:url';
 import { getDocument, VerbosityLevel } from 'pdfjs-dist/legacy/build/pdf.mjs';
 
 const doc = await getDocument({
-  data: new Uint8Array(readFileSync(process.argv[2])),
+  url: pathToFileURL(process.argv[2]).href, disableAutoFetch: true, disableStream: true, // reads only the parts it needs
   verbosity: VerbosityLevel.ERRORS, isEvalSupported: false, useSystemFonts: false, disableFontFace: true,
 }).promise;
 

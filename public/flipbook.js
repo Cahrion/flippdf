@@ -85,10 +85,10 @@ class Flipbook {
       return { div, shade };
     };
     const strips = Array.from({ length: count }, (_, i) => {
-      const div = document.createElement('div'), size = cuts[i + 1] - cuts[i], extra = i < count - 1 ? 1 : 0;
+      const div = document.createElement('div'), size = cuts[i + 1] - cuts[i], extra = i < count - 1 ? 4 : 0;
       const a = face(front, cuts[i], false), b = face(back, width - cuts[i + 1] - extra, true);
       div.className = 'fb-strip';
-      // One pixel of overlap hides the seams
+      // A small overlap hides the seams, also where the page stands steep
       Object.assign(div.style, { width: size + extra + 'px', height: height + 'px' });
       div.append(a.div, b.div);
       return { div, a, b, size };

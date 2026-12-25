@@ -5,10 +5,9 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { db, getBook, updateBook, bookDir } from './db.js';
 import { jpegSize, parseWords } from './parse.js';
-import { findActiveContent } from './scan.js';
 
 const exec = promisify(execFile);
-const INFO = path.join(path.dirname(fileURLToPath(import.meta.url)), 'pdf-info.mjs');
+const HERE = path.dirname(fileURLToPath(import.meta.url)), INFO = path.join(HERE, 'pdf-info.mjs'), SCAN = path.join(HERE, 'scan-file.mjs');
 export const MAX_PAGES = 1000;
 class ConvertError extends Error {} // message is a translation key
 
@@ -31,7 +30,7 @@ async function render(pdf, dir, size, page) {
 
 async function convert(id) {
   const dir = bookDir(id), pdf = path.join(dir, 'source.pdf');
-  if (findActiveContent(await readFile(pdf))) throw new ConvertError('fail.active');
+  if ((await run(process.execPath, [SCAN, pdf], 180e3)).stdout) throw new ConvertError('fail.active');
   let info;
   try { info = (await run('pdfinfo', [pdf])).stdout; }
   catch (e) { throw new ConvertError(/password/i.test(e.stderr || '') ? 'fail.password' : 'fail.unreadable'); }
@@ -72,7 +71,7 @@ async function convert(id) {
   }
   // The book takes the most common page size
   const [width, height] = [...seen].sort((a, b) => b[1] - a[1])[0][0].split('x').map(Number);
-  updateBook(id, { width, height, status: 'ready', outline: JSON.stringify(extra.outline) });
+  updateBook(id, { width, height, status: 'ready', error: '', outline: JSON.stringify(extra.outline) });
 }
 
 const dropSource = (id) => rm(path.join(bookDir(id), 'source.pdf'), { force: true });

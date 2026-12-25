@@ -19,7 +19,7 @@ const MAX_FILE = +(process.env.FLIPPDF_MAX_MB || 300) * 2 ** 20, MAX_CHUNK = 10 
 const DAILY_BOOKS = +(process.env.FLIPPDF_DAILY_BOOKS || 20), DAILY_BYTES = +(process.env.FLIPPDF_DAILY_MB || 1000) * 2 ** 20;
 const KEEP_MS = +(process.env.FLIPPDF_KEEP_DAYS || 0) * 864e5; // 0 keeps books forever
 const TYPES = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
-  '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.txt': 'text/plain; charset=utf-8' };
+  '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.png': 'image/png', '.jpg': 'image/jpeg', '.webmanifest': 'application/manifest+json', '.txt': 'text/plain; charset=utf-8' };
 
 const sha = (s) => createHash('sha256').update(s).digest('hex');
 const escape = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -57,7 +57,7 @@ function html(req, res, status, query, build, frames, headers = {}) {
   if (query?.get('lang') === lang) headers['Set-Cookie'] = `flip_lang=${lang}; Path=/; SameSite=Lax; Max-Age=31536000`;
   send(res, status, build(lang), { 'Content-Type': TYPES['.html'], 'Cache-Control': 'private, no-cache', Vary: 'Accept-Language, Cookie',
     'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'strict-origin-when-cross-origin',
-    'Content-Security-Policy': `default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors ${frames}`, ...headers });
+    'Content-Security-Policy': `default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors ${frames}`, ...headers });
 }
 
 async function readJson(req) {
@@ -92,7 +92,8 @@ async function api(req, res, route, query) {
     if (req.headers.origin && URL.parse(req.headers.origin)?.host !== req.headers.host) throw new HttpError(403, 'error.refused');
   }
   if (route === '/api/books' && method === 'GET')
-    return json(res, db.prepare('SELECT * FROM book WHERE owner=? ORDER BY created DESC').all(ownerOf(req) || '-').map(publicBook));
+    return json(res, db.prepare('SELECT * FROM book WHERE owner=? ORDER BY created DESC').all(ownerOf(req) || '-').map((b) => ({ ...publicBook(b),
+      ...(b.status === 'queued' && { ahead: db.prepare("SELECT count(*) AS n FROM book WHERE status='converting' OR (status='queued' AND created<?)").get(b.created).n }) })));
   if (route === '/api/books' && method === 'POST') {
     const body = await readJson(req);
     if (!Number.isSafeInteger(body.size) || body.size < 100) throw new HttpError(400, 'error.empty_file');
@@ -197,7 +198,7 @@ const server = http.createServer(async (req, res) => {
     if (route.startsWith('/api/')) return await api(req, res, route, query);
     if (route.startsWith('/b/')) return await bookRoute(req, res, route, query);
     if (req.method !== 'GET' && req.method !== 'HEAD') throw new HttpError(405, 'error.bad_request');
-    if (route === '/') return html(req, res, 200, query, (lang) => page('library.html', lang), "'none'");
+    if (route === '/') return html(req, res, 200, query, (lang) => page('library.html', lang, { url: URL_BASE }), "'none'");
     if (route === '/favicon.ico') { res.writeHead(302, { Location: '/s/icon.svg' }); return res.end(); }
     if (route === '/robots.txt') return send(res, 200, 'User-agent: *\nDisallow: /api/\n', { 'Content-Type': TYPES['.txt'] });
     if (route === '/health') return send(res, 200, 'ok', { 'Content-Type': TYPES['.txt'] });
@@ -219,8 +220,12 @@ const server = http.createServer(async (req, res) => {
 });
 server.requestTimeout = 10 * 60e3;
 
-// Resume conversions cut off by a restart; drop expired books and uploads abandoned for a day
-db.exec("UPDATE book SET status='queued' WHERE status='converting'");
+// Resume conversions cut off by a restart, but only once: a file that brings the server down must not do it forever
+for (const { id, error } of db.prepare("SELECT id,error FROM book WHERE status='converting'").all()) {
+  updateBook(id, error ? { status: 'failed', error: 'fail.unknown' } : { status: 'queued', error: 'fail.unknown' });
+  if (error) await rm(bookDir(id), { recursive: true, force: true });
+}
+// Drop expired books and uploads abandoned for a day
 async function sweep() {
   for (const { id } of db.prepare("SELECT id FROM book WHERE (status='uploading' AND created<?) OR created<?").all(Date.now() - 864e5, KEEP_MS ? Date.now() - KEEP_MS : 0)) {
     db.prepare('DELETE FROM book WHERE id=?').run(id);

@@ -109,7 +109,7 @@ function fly(e, b, cover) {
 /* The panel beside the book follows the latest upload */
 function percent(b) { return b.status === 'uploading' ? (sending.get(b.id) || 0) / b.size : b.pages ? b.done / b.pages : 0; }
 const showPercent = (x) => (Math.floor(x * 100) / 100).toLocaleString(LANG, { style: 'percent' });
-const jobText = (b) => (b.status === 'uploading' ? t('job.uploading') : b.status === 'queued' ? t('job.queued') : b.pages ? t('job.converting', b) : t('job.starting'));
+const jobText = (b) => (b.status === 'uploading' ? t('job.uploading') : b.status === 'queued' ? (b.ahead ? t('job.ahead', { n: b.ahead }) : t('job.queued')) : b.pages ? t('job.converting', b) : t('job.starting'));
 function panel(name) { for (const p of ['idle', 'job', 'ready', 'failed']) $('p-' + p).hidden = p !== name; }
 function drawPanel() {
   const b = books.find((x) => x.id === focusId);
